@@ -1,0 +1,35 @@
+name: Agent scorecard
+on:
+  pull_request:
+    paths:
+      - ".agent-scorecard.json"
+      - "AGENT-SCORECARD.md"
+      - ".github/workflows/agent-scorecard.yml"
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  scorecard-comment:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Post or update PR scorecard comment
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: npx --yes agent-penalty-reward@0.3.0 pr-comment
+
+## Friction removed: Director verdict, CEO bookkeeping, automation
+
+Director only says impressed/displeased and what. CEO maintains points:
+`apr verdict impressed|displeased <agent[,agent]> <reason>` auto-allocates
+(base 1, strong 2, exceptional/multiple pieces up to 3, own-mistake fix 0),
+`--dry-run` suggests, `--points N` CEO override. One command installs all:
+`apr init --all [project] [agents...]` / `apr install all` (Muse, Claude
+Code + SessionStart/UserPromptSubmit auto-brief hooks, Antigravity/Gemini,
+Cursor + hooks, AGENTS.md + brief.sh, GitHub Action PR scorecard comment).
+`apr demo` prints the full story, no files touched. `apr pr-comment --print`
+previews PR comment. See docs/AUTOMATION.md and docs/DEMO.md in package.

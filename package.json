@@ -1,7 +1,7 @@
 {
   "name": "agent-penalty-reward",
-  "version": "0.2.0",
-  "description": "Harsh penalty/reward social system for multi-agent AI work. Director above CEO, sole goal impress the Director. Points are salary: reward is promotion, penalty is demotion, announced company-wide, CEO included. Muse, Claude Code, Antigravity/Gemini, Cursor, AGENTS.md.",
+  "version": "0.3.0",
+  "description": "Director says impressed or not; CEO maintains points. Harsh penalty/reward social system: salary, promotion/demotion announcements, one-command install all tools, auto-brief hooks, GitHub PR scorecard. Muse, Claude Code, Antigravity, Cursor, AGENTS.md.",
   "author": {
     "name": "Akshat Dubey",
     "url": "https://github.com/FL1CKfps"
@@ -37,7 +37,11 @@
     "accountability",
     "ceo",
     "director",
-    "impress-the-director"
+    "impress-the-director",
+    "github-action",
+    "hooks",
+    "verdict",
+    "one-command-install"
   ],
   "main": "src/index.js",
   "exports": {

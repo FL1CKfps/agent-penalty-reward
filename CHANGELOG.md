@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+
+- Friction removed: Director only says impressed/displeased; CEO maintains points. `apr verdict impressed|displeased <agent[,agent]> <reason>` auto-allocates with printed reasoning (base 1, strong 2, exceptional/multiple 3/2, own-mistake fix 0), `--dry-run` suggest, `--points N` override. Library `suggestAllocation`, `applyVerdict`.
+- One-command install: `apr init --all` and `apr install all` — Muse, Claude Code, Antigravity/Gemini, Cursor, generic AGENTS.md, GitHub Action; idempotent, merges existing hook JSON.
+- Auto-brief hooks: Claude Code SessionStart/UserPromptSubmit, Cursor sessionStart/beforeSubmitPrompt, generic `.agent-penalty-reward/brief.sh`.
+- GitHub Action template + `apr pr-comment` create/update single PR scorecard comment; `--print` preview. Library `prCommentBody`.
+- `apr demo` full demo story in-memory; docs/AUTOMATION.md + docs/DEMO.md; templates updated.
+
 ## 0.1.0
 
 First release.

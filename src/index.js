@@ -4,10 +4,10 @@ const path = require('path');
 
 const JSON_FILE = '.agent-scorecard.json';
 const MD_FILE = 'AGENT-SCORECARD.md';
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 
 /**
- * agent-penalty-reward v0.2.0 — the harsh edition.
+ * agent-penalty-reward v0.3.0 — the harsh edition, friction removed.
  * Points are money. Reward = promotion + raise. Penalty = demotion + pay cut.
  * Every promotion/demotion is announced in front of the whole company.
  * The Director sits above the CEO, is never promoted or demoted, and is the
@@ -270,6 +270,54 @@ function announcement(card, event) {
   return lines.join('\n');
 }
 
+const VERDICT_SIGNALS = [
+  { points: 3, words: /\b(transformative|best ever|masterpiece|flawless|exceptional|outstanding|game[- ]changing)\b/i, why: 'exceptional signal' },
+  { points: 2, words: /\b(amazing|brilliant|loved|love it|excellent|impressed me most|hardest|very bad|terrible|awful|disaster|unacceptable|furious|hate it)\b/i, why: 'strong signal' },
+  { points: 2, words: /\b(two|both|multiple|several)\b[^.]*\b(components|pieces|things)\b|\bcomponents\b/i, why: 'multiple credited pieces' },
+];
+function suggestAllocation(card, verdict, agent, reason) {
+  const v = String(verdict || '').toLowerCase();
+  if (!['impressed','displeased'].includes(v)) throw new Error('Verdict must be impressed or displeased. The Director says which; the CEO maintains the points.');
+  if (!agent || !String(agent).trim()) throw new Error('Agent name is required.');
+  if (!reason || !String(reason).trim()) throw new Error('Tell the CEO what impressed or displeased the Director; attribution needs the reason.');
+  if (isDirectorName(card, agent)) throw new Error(`${directorName(card)} is the Director and cannot be allocated points.`);
+  let points = 1; const signals = ['base verdict: 1 credit'];
+  for (const sig of VERDICT_SIGNALS) if (sig.words.test(reason)) { points = Math.max(points, sig.points); signals.push(`${sig.why}: ${sig.points} credits`); }
+  if (/\b(fix(ed|ing)? (your|their|its) own|own mistake|restitution)\b/i.test(reason) && v === 'impressed') {
+    points = 0; signals.push('fixing own mistake pays nothing');
+  }
+  return { verdict: v, agent: String(agent).trim(), reason: String(reason).trim(), points, type: v === 'impressed' ? 'reward' : 'penalty', signals,
+    explanation: `CEO allocation: ${points} credit${points===1?'':'s'} (${signals.join('; ')}). Director only said ${v}; CEO maintains points by actual responsibility.` };
+}
+function applyVerdict(card, verdict, agents, reason, options) {
+  const opts = options || {};
+  const names = (Array.isArray(agents) ? agents : String(agents).split(',')).map(x=>String(x).trim()).filter(Boolean);
+  if (!names.length) throw new Error('At least one agent is required for a verdict.');
+  const allocations = names.map(name => {
+    const a = suggestAllocation(card, verdict, name, reason);
+    if (opts.points !== undefined) {
+      if (!Number.isInteger(opts.points) || opts.points < 0) throw new Error('CEO points override must be a whole number >= 0.');
+      a.points = opts.points; a.signals.push('CEO override'); a.explanation = `CEO allocation: ${a.points} credits (CEO override). Director only said ${a.verdict}; CEO maintains points.`;
+    }
+    return a;
+  });
+  if (opts.dryRun) return { dryRun: true, allocations, announcements: [] };
+  const announcements = [];
+  for (const a of allocations) {
+    if (a.points === 0) { announcements.push(`NO ALLOCATION for ${a.agent}: ${a.explanation}`); continue; }
+    record(card, a.type, a.agent, a.reason, opts.date, a.points);
+    const ev = card.history[card.history.length-1]; ev.source = 'director-verdict'; ev.verdict = a.verdict;
+    announcements.push(a.explanation + '\n' + card.lastAnnouncement);
+  }
+  card.lastVerdict = { verdict: allocations[0].verdict, allocations, announcements };
+  return card.lastVerdict;
+}
+function prCommentBody(card) {
+  return ['<!-- agent-penalty-reward:scorecard -->','## 📢 Agent scorecard — promotions, demotions, salary','',
+    `Director: **${directorName(card)}** (above CEO, never promoted/demoted). Sole goal: impress the Director. CEO maintains points from Director verdicts.`,'',
+    toMarkdown(card),'','_Updated automatically by agent-penalty-reward. Standings worst-first; shame is fuel, never demotivation; comeback work bottom first._'].join('\n');
+}
+
 function toMarkdown(card) {
   const rows = standings(card).map((s, i) => {
     const p = s.penaltyPoints ? `${s.penaltyPoints} (${s.penalties.map(x => esc(x.reason)).join('; ')})` : '0';
@@ -345,6 +393,6 @@ module.exports = {
   JSON_FILE, MD_FILE, VERSION, RULES, RANKS, CEO_TITLES,
   emptyScorecard, load, save, ensureAgent, setCeo, setDirector, directorName,
   addPenalty, addReward, net, balance, rankFor,
-  standings, standingsText, bottomLine, comeback, comebackText, announcement,
+  standings, standingsText, bottomLine, comeback, comebackText, announcement, suggestAllocation, applyVerdict, prCommentBody,
   toMarkdown, brief, history,
 };

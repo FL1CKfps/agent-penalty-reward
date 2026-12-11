@@ -210,3 +210,15 @@ Title: Demoted → Probation.
 - The main/orchestrating agent is the CEO and relays standings in every brief.
 - Update after each verdict with `npx agent-penalty-reward penalty|reward
   <agent> [points] <reason>` and relay the announcement to all agents.
+
+## Friction removed: Director verdict, CEO bookkeeping, automation
+
+Director only says impressed/displeased and what. CEO maintains points:
+`apr verdict impressed|displeased <agent[,agent]> <reason>` auto-allocates
+(base 1, strong 2, exceptional/multiple pieces up to 3, own-mistake fix 0),
+`--dry-run` suggests, `--points N` CEO override. One command installs all:
+`apr init --all [project] [agents...]` / `apr install all` (Muse, Claude
+Code + SessionStart/UserPromptSubmit auto-brief hooks, Antigravity/Gemini,
+Cursor + hooks, AGENTS.md + brief.sh, GitHub Action PR scorecard comment).
+`apr demo` prints the full story, no files touched. `apr pr-comment --print`
+previews PR comment. See docs/AUTOMATION.md and docs/DEMO.md in package.

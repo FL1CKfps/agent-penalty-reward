@@ -31,16 +31,16 @@ npx agent-penalty-reward --help
 
 ```bash
 cd your-project
-apr init my-project Research UI/UX Audit Coder CEO
-apr install claude-code        # or: muse | antigravity | gemini | cursor | generic
+apr init --all my-project Research UI/UX Audit Coder CEO
+# ONE COMMAND: scorecard + Muse + Claude Code hooks + Antigravity/Gemini
+# + Cursor hooks + AGENTS.md + GitHub Action PR scorecard comment.
 
-# The Director rejects average work. Demote by actual responsibility:
-apr penalty "UI/UX" 2 approved average hero, not Apple-level feel
-apr penalty Research reused settled patterns instead of hunting new components
-apr penalty CEO relayed average work as clean
-
-# An agent impresses the Director. Promote:
-apr reward Research found the component that impressed
+# Director only says impressed/displeased and what. CEO maintains points:
+apr verdict displeased "UI/UX,Research" approved average hero, reused settled patterns
+apr verdict impressed "Coder C" founder/review and services components impressed me
+apr verdict displeased CEO relayed average work as clean
+apr verdict impressed Research --dry-run found the component  # CEO suggests only
+apr demo   # full demo story, no files touched
 
 apr standings                  # public scorecard, worst first, bottom named
 apr brief "UI/UX"              # paste into that agent's next brief
@@ -51,6 +51,20 @@ State lives in your repo: `.agent-scorecard.json` (source of truth) +
 `AGENT-SCORECARD.md` (generated, human/agent readable). Commit both.
 Standings persist across sessions, tools, and agent restarts. Debt does not
 expire.
+
+## Automation (v0.3.0)
+
+- **Verdict, not bookkeeping:** `apr verdict impressed|displeased <agent[,agent]> <reason>`
+  CEO auto-allocates (base 1, strong 2, exceptional/multiple pieces up to 3,
+  fixing own mistake 0), prints reasoning, announces company-wide.
+  `--dry-run` suggest only, `--points N` CEO override.
+- **One-command install:** `apr init --all` / `apr install all`, idempotent.
+- **Auto-brief hooks:** Claude Code SessionStart/UserPromptSubmit, Cursor
+  sessionStart/beforeSubmitPrompt, generic `.agent-penalty-reward/brief.sh`.
+- **GitHub Action:** PR scorecard comment created/updated automatically;
+  `apr pr-comment --print` previews it.
+- **Demo:** `apr demo`. Details: [docs/AUTOMATION.md](docs/AUTOMATION.md),
+  story: [docs/DEMO.md](docs/DEMO.md).
 
 ## What a demotion looks like
 

@@ -214,3 +214,15 @@ Title: Demoted → Probation.
   the scorecard after each verdict, and takes CEO demotions publicly.
 - After each Director verdict, run `apr penalty|reward <agent> [points] <reason>`
   and paste the company announcement into the shared context / next prompts.
+
+## Friction removed: Director verdict, CEO bookkeeping, automation
+
+Director only says impressed/displeased and what. CEO maintains points:
+`apr verdict impressed|displeased <agent[,agent]> <reason>` auto-allocates
+(base 1, strong 2, exceptional/multiple pieces up to 3, own-mistake fix 0),
+`--dry-run` suggests, `--points N` CEO override. One command installs all:
+`apr init --all [project] [agents...]` / `apr install all` (Muse, Claude
+Code + SessionStart/UserPromptSubmit auto-brief hooks, Antigravity/Gemini,
+Cursor + hooks, AGENTS.md + brief.sh, GitHub Action PR scorecard comment).
+`apr demo` prints the full story, no files touched. `apr pr-comment --print`
+previews PR comment. See docs/AUTOMATION.md and docs/DEMO.md in package.

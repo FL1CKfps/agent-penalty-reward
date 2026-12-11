@@ -194,3 +194,45 @@ test('director: cli command, migration default, save/load', () => {
   fs.writeFileSync(path.join(dir2, '.agent-scorecard.json'), JSON.stringify(old));
   assert.strictEqual(lib.directorName(lib.load(dir2)), 'Director');
 });
+
+test('verdict: Director impressed/displeased, CEO auto-allocates', () => {
+  const card = lib.emptyScorecard('demo','Akshat');
+  ['UI/UX','Research','Coder C','CEO'].forEach(a=>lib.ensureAgent(card,a));
+  let r = lib.applyVerdict(card,'displeased','UI/UX,Research','approved average hero');
+  assert.deepStrictEqual(r.allocations.map(a=>a.points),[1,1]);
+  r = lib.applyVerdict(card,'impressed','Coder C','founder/review and services components impressed me');
+  assert.strictEqual(r.allocations[0].points,2);
+  assert.match(r.announcements[0],/CEO allocation: 2 credits/);
+  assert.strictEqual(lib.net(card.agents['Coder C']),2);
+  assert.strictEqual(lib.suggestAllocation(card,'impressed','Research','amazing component').points,2);
+  assert.strictEqual(lib.suggestAllocation(card,'impressed','Research','fixed your own mistake').points,0);
+  const dry = lib.applyVerdict(card,'impressed','Research','great find',{dryRun:true});
+  assert.strictEqual(dry.dryRun,true); assert.strictEqual(lib.net(card.agents.Research),-1);
+  lib.applyVerdict(card,'displeased','CEO','relayed average as clean',{points:2});
+  assert.strictEqual(lib.net(card.agents.CEO),-2);
+  assert.throws(()=>lib.applyVerdict(card,'meh','Research','x'),/impressed or displeased/);
+  assert.match(lib.prCommentBody(card),/agent-penalty-reward:scorecard/);
+});
+
+test('cli: init --all one command, verdict, demo, pr-comment print, idempotent hooks', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apr-'));
+  fs.mkdirSync(path.join(dir,'.claude'),{recursive:true});
+  fs.writeFileSync(path.join(dir,'.claude','settings.json'),JSON.stringify({hooks:{Stop:[{hooks:[{type:'command',command:'echo keep'}]}]}}));
+  const out = runCli(['init','--all','demo','Research','UI/UX','Coder C','CEO'],dir);
+  assert.match(out,/One-command install complete/);
+  for (const f of ['.agent-scorecard.json','AGENT-SCORECARD.md','CLAUDE.md','GEMINI.md','AGENTS.md','agent-penalty-reward-SKILL.md',
+    '.claude/settings.json','.cursor/rules/agent-penalty-reward.mdc','.cursor/hooks.json','.agent-penalty-reward/brief.sh','.github/workflows/agent-scorecard.yml'])
+    assert.ok(fs.existsSync(path.join(dir,f)),f);
+  const settings=JSON.parse(fs.readFileSync(path.join(dir,'.claude','settings.json'),'utf8'));
+  assert.match(JSON.stringify(settings),/echo keep/); assert.match(JSON.stringify(settings),/SessionStart/);
+  assert.match(fs.readFileSync(path.join(dir,'.github/workflows/agent-scorecard.yml'),'utf8'),/pr-comment/);
+  runCli(['install','all'],dir);
+  const settings2=JSON.parse(fs.readFileSync(path.join(dir,'.claude','settings.json'),'utf8'));
+  assert.strictEqual(settings2.hooks.SessionStart.length,1);
+  assert.match(runCli(['verdict','impressed','Coder C','two components impressed me'],dir),/CEO allocation: 2 credits/);
+  assert.match(runCli(['verdict','displeased','UI/UX,Research','approved average hero'],dir),/DEMOTION/);
+  assert.match(runCli(['verdict','impressed','Research','--dry-run','great find'],dir),/SUGGESTED ALLOCATION/);
+  assert.match(runCli(['demo'],dir),/DEMO STORY/);
+  assert.match(runCli(['pr-comment','--print'],dir),/Agent scorecard/);
+  assert.strictEqual(lib.load(dir).agents['Coder C'].rewards[0].points,2);
+});
