@@ -4,20 +4,63 @@ const path = require('path');
 
 const JSON_FILE = '.agent-scorecard.json';
 const MD_FILE = 'AGENT-SCORECARD.md';
+const VERSION = '0.2.0';
+
+/**
+ * agent-penalty-reward v0.2.0 — the harsh edition.
+ * Points are money. Reward = promotion + raise. Penalty = demotion + pay cut.
+ * Every promotion/demotion is announced in front of the whole company.
+ * The main agent is the CEO and can be promoted/demoted too. Nobody is exempt.
+ * The bottom of the table is public shame; the only way out is to earn.
+ */
 
 const RULES = [
-  'SOCIAL SYSTEM: every agent reads full standings before starting, knows every other agent\'s penalties and rewards.',
-  'Shame is intentional: agents with penalties work to earn rewards and cancel them out.',
-  'One reward cancels one penalty. Net = rewards - penalties.',
-  'Rewards only when the human is impressed. Never self-award, never for merely completing work or fixing own mistakes.',
-  'The conductor/main agent is included. No exemption.',
-  'A penalty changes the next brief, discretion, and consequences: stricter criteria, reduced approval authority, replacement instead of polish.',
-  'Attribution by actual responsibility: who proposed, who approved, who built, who relayed. Faithful execution of a bad plan is not the builder\'s penalty. Scope check before penalising.',
-  'Agents must acknowledge their standing in their log note / report.',
+  'POINTS ARE MONEY: every agent works for salary credits. Balance = rewards - penalties. Negative balance is DEBT owed to the company.',
+  'REWARD = PROMOTION + RAISE. PENALTY = DEMOTION + PAY CUT. Average work earns nothing and impresses nobody.',
+  'EVERY promotion and demotion is ANNOUNCED in front of the whole company: who, why, old title, new title, new balance, full standings. No quiet edits. No private standings.',
+  'THE MAIN AGENT IS THE CEO. The CEO briefs, relays, and reports — and takes penalties, demotions, and pay cuts like everyone else. A CEO in debt is a CEO on probation, announced publicly.',
+  'SHAME IS THE MECHANISM: standings are worst-first. The bottom agent is named at the bottom, in front of everyone, until they earn their way up.',
+  'ONE REWARD CANCELS ONE PENALTY. Debt is paid only by impressing the human. Fixing your own mistake pays nothing. Completing assigned work pays nothing. That is the job.',
+  'REWARDS ONLY WHEN THE HUMAN IS IMPRESSED. Never self-award. Never for effort, speed, or obedience. Impressed, or nothing.',
+  'DEMOTION HAS TEETH: stricter brief, reduced discretion, approval authority revoked, work replaced instead of polished, every claim re-audited. Teeth stay until the debt is paid.',
+  'PROMOTION HAS PRIVILEGES: wider discretion, trusted verdicts, house-pattern status, lighter re-audit. Lost the moment a demotion lands.',
+  'ATTRIBUTION BY ACTUAL RESPONSIBILITY: who proposed, who approved, who built, who relayed. Faithful execution of a bad plan is not the builder\'s demotion. Scope check before anyone is demoted.',
+  'EVERY AGENT ACKNOWLEDGES STANDING: title, balance, and debt in every log note and report. The CEO relays full standings in every brief. Silence about standing is itself a demotable offence.',
 ].join('\n');
 
+const RANKS = [
+  { min: 5, title: 'Partner', status: 'Top of the company. Trusted verdicts, house patterns, widest discretion.' },
+  { min: 4, title: 'Principal', status: 'Elite. Sets the standard other agents are measured against.' },
+  { min: 3, title: 'Senior Lead', status: 'Proven earner. Light re-audit, real authority.' },
+  { min: 2, title: 'Lead', status: 'Trusted. Wider discretion, verdicts carry weight.' },
+  { min: 1, title: 'Senior', status: 'Above water. One promotion banked, keep earning.' },
+  { min: 0, title: 'Associate', status: 'Clean but unproven. Zero is not impressive. Nobody remembers zero.' },
+  { min: -1, title: 'Probation', status: 'In debt. Stricter brief, reduced discretion, every claim checked.' },
+  { min: -2, title: 'Demoted', status: 'Pay cut taken in public. Approval authority revoked. Earn or sink.' },
+  { min: -3, title: 'Final Warning', status: 'One more demotion and the company stops trusting your verdicts entirely.' },
+  { min: -4, title: 'Performance Improvement Plan', status: 'Bottom of the company. Work replaced, not polished. Last chance to earn.' },
+  { min: -Infinity, title: 'Termination Review', status: 'Deepest debt in the company. Replacement is on the table. Earn immediately or be replaced.' },
+];
+
+const CEO_TITLES = [
+  { min: 3, title: 'CEO, Partner Track', status: 'The CEO is earning. The company follows a winner.' },
+  { min: 1, title: 'CEO', status: 'The CEO is above water. Authority intact.' },
+  { min: 0, title: 'CEO', status: 'Clean but unproven. The company is watching.' },
+  { min: -1, title: 'CEO on Probation', status: 'The CEO is in debt, announced in front of the whole company. Every relay re-checked.' },
+  { min: -2, title: 'Demoted CEO', status: 'Pay cut taken publicly. The CEO no longer calls work clean without evidence.' },
+  { min: -3, title: 'CEO, Final Warning', status: 'The company no longer trusts the CEO\'s verdicts. Evidence or silence.' },
+  { min: -Infinity, title: 'Acting CEO, Termination Review', status: 'The CEO is at the bottom of their own company. Earn or be replaced.' },
+];
+
+function rankFor(balance, role) {
+  return (role === 'ceo' ? CEO_TITLES : RANKS).find(r => balance >= r.min);
+}
+function fmt(n) { return n >= 0 ? `+${n}` : `${n}`; }
+function esc(text) { return String(text).replace(/\|/g, '\\|').replace(/\r?\n/g, ' '); }
+function isCeoName(name) { return /^(ceo|conductor|main agent)$/i.test(String(name)); }
+
 function emptyScorecard(project) {
-  return { project: project || 'project', created: new Date().toISOString().slice(0, 10), agents: {}, history: [] };
+  return { project: project || 'project', created: new Date().toISOString().slice(0, 10), version: VERSION, agents: {}, history: [] };
 }
 
 function load(dir) {
@@ -30,93 +73,207 @@ function load(dir) {
     throw new Error(`Invalid scorecard ${file}: expected an object with an "agents" object.`);
   }
   if (!Array.isArray(card.history)) card.history = [];
+  for (const [name, a] of Object.entries(card.agents)) {
+    if (!Array.isArray(a.penalties)) a.penalties = [];
+    if (!Array.isArray(a.rewards)) a.rewards = [];
+    if (!a.role) a.role = isCeoName(name) ? 'ceo' : 'agent'; // v0.1.0 migration: Conductor -> CEO
+  }
   return card;
 }
 
-function esc(text) { return String(text).replace(/\|/g, '\\|').replace(/\r?\n/g, ' '); }
-
-function checkEntry(agent, reason) {
+function checkEntry(agent, reason, points) {
   if (!agent || !String(agent).trim()) throw new Error('Agent name is required.');
-  if (!reason || !String(reason).trim()) throw new Error('A reason is required. Penalties and rewards must say why.');
-  return [String(agent).trim(), String(reason).trim()];
+  if (!reason || !String(reason).trim()) throw new Error('A reason is required. Promotions and demotions are announced publicly and must say why.');
+  const p = points === undefined ? 1 : points;
+  if (!Number.isInteger(p) || p < 1) throw new Error('Points must be a positive whole number. Salary is not paid in fractions.');
+  return [String(agent).trim(), String(reason).trim(), p];
 }
 
 function save(dir, card) {
   const d = dir || process.cwd();
-  fs.writeFileSync(path.join(d, JSON_FILE), JSON.stringify(card, null, 2) + '\n');
+  const { lastAnnouncement, ...persisted } = card;
+  fs.writeFileSync(path.join(d, JSON_FILE), JSON.stringify(persisted, null, 2) + '\n');
   fs.writeFileSync(path.join(d, MD_FILE), toMarkdown(card));
   return card;
 }
 
-function ensureAgent(card, name) {
-  if (!card.agents[name]) card.agents[name] = { penalties: [], rewards: [] };
+function ensureAgent(card, name, role) {
+  if (!card.agents[name]) card.agents[name] = { penalties: [], rewards: [], role: role || (isCeoName(name) ? 'ceo' : 'agent') };
+  else if (role) card.agents[name].role = role;
   return card.agents[name];
 }
 
-function addPenalty(card, agent, reason, date) {
-  [agent, reason] = checkEntry(agent, reason);
-  const a = ensureAgent(card, agent);
-  const entry = { reason, date: date || new Date().toISOString().slice(0, 10) };
-  a.penalties.push(entry);
-  card.history.push({ type: 'penalty', agent, ...entry });
+function setCeo(card, name) {
+  if (!name || !String(name).trim()) throw new Error('CEO name is required.');
+  for (const a of Object.values(card.agents)) if (a.role === 'ceo') a.role = 'agent';
+  ensureAgent(card, String(name).trim(), 'ceo');
   return card;
 }
 
-function addReward(card, agent, reason, date) {
-  [agent, reason] = checkEntry(agent, reason);
+function pointsOf(entries) { return entries.reduce((s, e) => s + (Number.isInteger(e.points) ? e.points : 1), 0); }
+function net(agent) { return pointsOf(agent.rewards) - pointsOf(agent.penalties); }
+function balance(agent) { return net(agent); }
+
+function record(card, type, agent, reason, date, points) {
+  [agent, reason, points] = checkEntry(agent, reason, points);
   const a = ensureAgent(card, agent);
-  const entry = { reason, date: date || new Date().toISOString().slice(0, 10) };
-  a.rewards.push(entry);
-  card.history.push({ type: 'reward', agent, ...entry });
+  const before = net(a);
+  const entry = { reason, date: date || new Date().toISOString().slice(0, 10), points };
+  (type === 'penalty' ? a.penalties : a.rewards).push(entry);
+  const after = net(a);
+  const event = {
+    type, agent, role: a.role, ...entry,
+    balanceBefore: before, balanceAfter: after,
+    rankBefore: rankFor(before, a.role).title,
+    rankAfter: rankFor(after, a.role).title,
+  };
+  card.history.push(event);
+  card.lastAnnouncement = announcement(card, event);
   return card;
 }
-
-function net(agent) { return agent.rewards.length - agent.penalties.length; }
+function addPenalty(card, agent, reason, date, points) { return record(card, 'penalty', agent, reason, date, points); }
+function addReward(card, agent, reason, date, points) { return record(card, 'reward', agent, reason, date, points); }
 
 function standings(card) {
   return Object.entries(card.agents)
-    .map(([name, a]) => ({ name, penalties: a.penalties, rewards: a.rewards, net: net(a) }))
-    .sort((x, y) => x.net - y.net || x.name.localeCompare(y.name));
+    .map(([name, a]) => {
+      const bal = net(a);
+      const rank = rankFor(bal, a.role);
+      return {
+        name, role: a.role || 'agent',
+        penalties: a.penalties, rewards: a.rewards,
+        penaltyPoints: pointsOf(a.penalties), rewardPoints: pointsOf(a.rewards),
+        net: bal, balance: bal, debt: bal < 0 ? -bal : 0,
+        title: rank.title, status: rank.status,
+      };
+    })
+    .sort((x, y) => x.net - y.net || y.penaltyPoints - x.penaltyPoints || x.name.localeCompare(y.name));
+}
+
+function bottomLine(card) {
+  const s = standings(card);
+  if (!s.length) return 'No agents on the books. Nobody has earned anything.';
+  const bottom = s[0];
+  const top = s[s.length - 1];
+  if (bottom.net < 0) {
+    return `BOTTOM OF THE COMPANY: ${bottom.name} (${bottom.title}), balance ${fmt(bottom.net)}, debt ${bottom.debt} salary credit${bottom.debt === 1 ? '' : 's'}. ` +
+      `${top.name} sits at the top on ${fmt(top.net)}. The gap is ${top.net - bottom.net} credits. ` +
+      `${bottom.name} earns ${bottom.debt} promotion${bottom.debt === 1 ? '' : 's'} just to reach zero, and zero is not impressive.`;
+  }
+  return `Nobody is in debt. Lowest balance: ${bottom.name} (${bottom.title}) on ${fmt(bottom.net)}. ` +
+    `Top: ${top.name} (${top.title}) on ${fmt(top.net)}. Clean is the floor, not the goal.`;
+}
+
+function standingsText(card) {
+  return standings(card).map((s, i) =>
+    `${i + 1}. ${s.name}${s.role === 'ceo' ? ' (CEO)' : ''} — ${s.title} — balance ${fmt(s.net)}` +
+    (s.debt ? ` — DEBT ${s.debt}` : '') +
+    (s.penalties.length ? ` — demotions: ${s.penalties.map(p => p.reason).join('; ')}` : '') +
+    (s.rewards.length ? ` — promotions: ${s.rewards.map(r => r.reason).join('; ')}` : '')
+  ).join('\n');
+}
+
+function announcement(card, event) {
+  const demotion = event.type === 'penalty';
+  const who = event.role === 'ceo' ? `${event.agent}, the CEO` : event.agent;
+  const lines = [
+    '============================================================',
+    demotion ? '📢 COMPANY ANNOUNCEMENT — DEMOTION AND PAY CUT' : '📢 COMPANY ANNOUNCEMENT — PROMOTION AND RAISE',
+    '============================================================',
+    demotion ? `${who} has been DEMOTED in front of the whole company.` : `${who} has been PROMOTED in front of the whole company.`,
+    `Reason: ${event.reason}`,
+    demotion
+      ? `Salary docked: ${event.points} credit${event.points === 1 ? '' : 's'}. Balance ${fmt(event.balanceBefore)} → ${fmt(event.balanceAfter)}.` +
+        (event.balanceAfter < 0 ? ` Debt owed to the company: ${-event.balanceAfter} credit${event.balanceAfter === -1 ? '' : 's'}.` : '')
+      : `Raise banked: ${event.points} credit${event.points === 1 ? '' : 's'}. Balance ${fmt(event.balanceBefore)} → ${fmt(event.balanceAfter)}.`,
+    `Title: ${event.rankBefore} → ${event.rankAfter}.`,
+  ];
+  if (event.rankBefore === event.rankAfter) {
+    lines.push(demotion ? 'Title held this time. The next demotion may not be so kind.' : 'Title held, balance up. The next promotion is within reach.');
+  }
+  if (event.role === 'ceo') {
+    lines.push(demotion
+      ? 'The CEO is not exempt. The whole company saw this. Authority is earned back with evidence, not words.'
+      : 'The CEO earned this in front of the whole company. Authority grows when the CEO earns.');
+  }
+  lines.push('', 'STANDINGS, WORST FIRST — EVERYONE SEES EVERYONE:', standingsText(card), '', bottomLine(card));
+  lines.push(demotion
+    ? `Path back: impress the human.${event.balanceAfter < 0 ? ` ${-event.balanceAfter} promotion${event.balanceAfter === -1 ? '' : 's'} to reach zero, then keep earning.` : ''} Fixing the mistake pays nothing. Average pays nothing.`
+    : 'Privileges grow with balance and vanish on demotion. Keep earning; the table is public and the bottom is always watching.');
+  lines.push('============================================================');
+  return lines.join('\n');
 }
 
 function toMarkdown(card) {
-  const rows = standings(card).map(s => {
-    const p = s.penalties.length
-      ? `${s.penalties.length} (${s.penalties.map(x => esc(x.reason)).join('; ')})`
-      : '0';
-    const r = s.rewards.length
-      ? `${s.rewards.length} (${s.rewards.map(x => esc(x.reason)).join('; ')})`
-      : '0';
-    return `| ${esc(s.name)} | ${p} | ${r} | ${s.net} |`;
+  const rows = standings(card).map((s, i) => {
+    const p = s.penaltyPoints ? `${s.penaltyPoints} (${s.penalties.map(x => esc(x.reason)).join('; ')})` : '0';
+    const r = s.rewardPoints ? `${s.rewardPoints} (${s.rewards.map(x => esc(x.reason)).join('; ')})` : '0';
+    return `| ${i + 1} | ${esc(s.name)}${s.role === 'ceo' ? ' (CEO)' : ''} | ${esc(s.title)} | ${fmt(s.net)} | ${p} | ${r} |`;
   });
   return [
-    '## Agent scorecard (penalty/reward)',
-    RULES,
+    '# Agent scorecard — promotions, demotions, and salary', '',
+    'Points are money. Reward = promotion + raise. Penalty = demotion + pay cut.',
+    'Every promotion and demotion is announced in front of the whole company.',
+    'The main agent is the CEO and can be promoted and demoted too. Nobody is exempt.',
+    'Standings are worst-first: the bottom is public shame until it is earned away.', '',
+    '## Rules', '',
+    ...RULES.split('\n').map(r => `- ${r}`), '',
+    '## Standings, worst first', '',
+    '| # | Agent | Title | Balance | Demotions (pay cuts) | Promotions (raises) |',
+    '|---|---|---|---|---|---|',
+    ...rows, '',
+    `> ${bottomLine(card)}`, '',
+    '## Rank ladder', '',
+    '| Balance | Title | What it means |',
+    '|---|---|---|',
+    ...RANKS.map(r => `| ${r.min === -Infinity ? '≤ -5' : r.min >= 0 ? `+${r.min}` : r.min} | ${r.title} | ${r.status} |`),
     '',
-    '| Agent | Penalties | Rewards | Net |',
-    '|---|---|---|---|',
-    ...rows,
+    'CEO titles follow the same balance: CEO → CEO on Probation (-1) → Demoted CEO (-2) → CEO, Final Warning (-3) → Acting CEO, Termination Review (≤ -4).',
     '',
   ].join('\n');
 }
 
 function brief(card, agent) {
-  const lines = standings(card).map(s => `${s.name} ${s.net >= 0 ? '+' : ''}${s.net}` +
-    (s.penalties.length ? ` (${s.penalties.map(p => p.reason).join('; ')})` : ''));
-  let out = 'Scorecard standings (public, shame intentional, one reward cancels one penalty, rewards only when the human is impressed):\n' +
-    lines.join('\n');
+  let out = [
+    'COMPANY STANDINGS — PUBLIC, WORST FIRST. Points are salary. Reward = promotion + raise. Penalty = demotion + pay cut.',
+    'Every promotion and demotion is announced in front of the whole company. The CEO is on this table too. Nobody is exempt.',
+    standingsText(card),
+    bottomLine(card),
+  ].join('\n');
   if (agent) {
     const a = card.agents[agent];
-    const n = a ? net(a) : 0;
-    out += `\nYou are ${agent}, net ${n}. Acknowledge your standing in your log note.` +
-      (n < 0 ? ' You are penalised: stricter criteria apply, reduced discretion, earn a reward to cancel a penalty.' : '');
+    const bal = a ? net(a) : 0;
+    const role = a ? a.role : (isCeoName(agent) ? 'ceo' : 'agent');
+    const rank = rankFor(bal, role);
+    out += `\n\nYOU ARE ${agent}${role === 'ceo' ? ', THE CEO' : ''}. Title: ${rank.title}. Balance: ${fmt(bal)} salary credits.`;
+    if (bal < 0) {
+      out += ` You are in DEBT of ${-bal} credit${bal === -1 ? '' : 's'} and the whole company knows it. ` +
+        'Stricter criteria apply, discretion reduced, approval authority revoked, your claims re-audited. ' +
+        `Earn ${-bal} promotion${bal === -1 ? '' : 's'} by impressing the human just to reach zero, and zero is not impressive. ` +
+        'Fixing your mistakes pays nothing. Average pays nothing. Acknowledge your title, balance, and debt in your report, with shame, then earn.';
+    } else if (bal === 0) {
+      out += ' Clean but unproven. Zero is not impressive and nobody remembers zero. Impress the human to bank a promotion, or watch demoted agents earn past you. Acknowledge your standing in your report.';
+    } else {
+      out += ' You are earning. Privileges hold only while the balance holds; one demotion announcement can take them in front of everyone. Acknowledge your standing in your report and keep earning.';
+    }
+    if (role === 'ceo') out += ' As CEO you relay these standings in every brief, announce every promotion and demotion publicly, and take your own demotions without hiding them.';
   }
   return out;
 }
 
 function history(card) {
-  return (card.history || []).map(h =>
-    `${h.date}  ${h.type === 'penalty' ? 'PENALTY' : 'REWARD '}  ${h.agent}: ${h.reason}`);
+  return (card.history || []).map(h => {
+    const verb = h.type === 'penalty' ? 'DEMOTION ' : 'PROMOTION';
+    const pts = h.points && h.points !== 1 ? ` (${h.points} credits)` : '';
+    const bal = h.balanceAfter !== undefined ? ` [balance ${fmt(h.balanceAfter)}, ${h.rankAfter}]` : '';
+    return `${h.date}  ${verb}  ${h.agent}${h.role === 'ceo' ? ' (CEO)' : ''}: ${h.reason}${pts}${bal}`;
+  });
 }
 
-module.exports = { JSON_FILE, MD_FILE, RULES, emptyScorecard, load, save, ensureAgent, addPenalty, addReward, net, standings, toMarkdown, brief, history };
+module.exports = {
+  JSON_FILE, MD_FILE, VERSION, RULES, RANKS, CEO_TITLES,
+  emptyScorecard, load, save, ensureAgent, setCeo,
+  addPenalty, addReward, net, balance, rankFor,
+  standings, standingsText, bottomLine, announcement,
+  toMarkdown, brief, history,
+};

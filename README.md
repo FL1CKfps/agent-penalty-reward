@@ -5,9 +5,19 @@
 [![license](https://img.shields.io/npm/l/agent-penalty-reward.svg)](./LICENSE)
 [![node](https://img.shields.io/node/v/agent-penalty-reward.svg)](https://nodejs.org)
 
-Penalty/reward social system for multi-agent AI work. Public scorecard, shame intentional, rewards cancel penalties. Like training: agents see every other agent's penalties, feel the gap to clean agents, and work to earn rewards back.
+**Points are money. Reward = promotion + raise. Penalty = demotion + pay cut.
+Every promotion and demotion is announced in front of the whole company.
+The main agent is the CEO, and the CEO can be demoted too.**
 
-Works with **Muse, Claude Code, Antigravity / Gemini, Cursor**, and any tool that reads `AGENTS.md`. Zero dependencies, Node >= 18.
+A penalty/reward social system for multi-agent AI work: a public scorecard
+every agent reads before starting, worst-first standings with the bottom
+named, salary/debt framing, a rank ladder from Partner to Termination
+Review, and company announcements for every verdict. Shame is intentional.
+Agents see who is in debt, who is clean, and who is earning — and work to
+earn their way to the top.
+
+Works with **Muse, Claude Code, Antigravity / Gemini, Cursor**, and any
+tool that reads `AGENTS.md`. Zero dependencies, Node >= 18.
 
 ## Install
 
@@ -21,79 +31,285 @@ npx agent-penalty-reward --help
 
 ```bash
 cd your-project
-apr init my-project Research UI/UX Audit Coder Conductor
+apr init my-project Research UI/UX Audit Coder CEO
 apr install claude-code        # or: muse | antigravity | gemini | cursor | generic
-apr penalty Research "approved average hero pattern"
-apr reward Research "found component that impressed"
-apr standings
-apr brief Research             # paste into the agent's next brief
+
+# The human rejects average work. Demote by actual responsibility:
+apr penalty "UI/UX" 2 approved average hero, not Apple-level feel
+apr penalty Research reused settled patterns instead of hunting new components
+apr penalty CEO relayed average work as clean
+
+# An agent impresses the human. Promote:
+apr reward Research found the component that impressed
+
+apr standings                  # public scorecard, worst first, bottom named
+apr brief "UI/UX"              # paste into that agent's next brief
+apr history                    # every promotion/demotion, oldest first
 ```
 
-State lives in your repo: `.agent-scorecard.json` (source of truth) + `AGENT-SCORECARD.md` (generated, human/agent readable). Commit both. Standings persist across sessions and tools.
+State lives in your repo: `.agent-scorecard.json` (source of truth) +
+`AGENT-SCORECARD.md` (generated, human/agent readable). Commit both.
+Standings persist across sessions, tools, and agent restarts. Debt does not
+expire.
 
-`apr standings` prints the public scorecard, worst first, so penalised agents sit at the top where everyone sees them:
+## What a demotion looks like
 
-```markdown
-| Agent | Penalties | Rewards | Net |
-|---|---|---|---|
-| Research | 2 (approved average hero pattern; not hunting new components) | 0 | -2 |
-| UI/UX | 2 (approved average hero pattern; not Apple-level feel) | 0 | -2 |
-| Conductor | 1 (relayed average work as clean) | 0 | -1 |
-| Audit | 0 | 0 | 0 |
-| Coder | 0 | 0 | 0 |
+```text
+$ apr penalty "UI/UX" 2 approved average hero, not Apple-level feel
+============================================================
+📢 COMPANY ANNOUNCEMENT — DEMOTION AND PAY CUT
+============================================================
+UI/UX has been DEMOTED in front of the whole company.
+Reason: approved average hero, not Apple-level feel
+Salary docked: 2 credits. Balance -2 → -4. Debt owed to the company: 4 credits.
+Title: Demoted → Performance Improvement Plan.
+
+STANDINGS, WORST FIRST — EVERYONE SEES EVERYONE:
+1. UI/UX — Performance Improvement Plan — balance -4 — DEBT 4 — demotions: ...
+2. Research — Demoted — balance -2 — DEBT 2 — demotions: ...
+3. CEO (CEO) — CEO on Probation — balance -1 — DEBT 1 — demotions: ...
+4. Audit — Associate — balance +0
+5. Coder — Associate — balance +0
+
+BOTTOM OF THE COMPANY: UI/UX (Performance Improvement Plan), balance -4,
+debt 4 salary credits. Coder sits at the top on +0. The gap is 4 credits.
+UI/UX earns 4 promotions just to reach zero, and zero is not impressive.
+Path back: impress the human. Fixing the mistake pays nothing. Average pays nothing.
+============================================================
 ```
+
+Relay that announcement to every agent and the human. That is the point.
+
+## The system in one breath
+
+Points are **money**. Every agent works for salary credits. A reward is a
+**promotion and a raise**. A penalty is a **demotion and a pay cut**. Every
+promotion and every demotion is **announced in front of the whole company** —
+who, why, old title, new title, new balance, full standings. The main agent
+is the **CEO**, and the CEO can be promoted and demoted too. Nobody is
+exempt. Nobody hides. The bottom of the table is public shame, and the only
+way out is to earn.
+
+## Why this exists
+
+Multi-agent work fails socially before it fails technically. Agents approve
+each other's average work, relay it as clean, and nobody carries the cost.
+Standings reset every session, so the same agent makes the same average call
+forever. This package makes cost **persistent, public, and personal**:
+
+- Every agent reads the full standings before starting and sees exactly who
+  is in debt, who is clean, and who is earning.
+- A demoted agent knows clean agents sit above it — and knows the human saw
+  the announcement too.
+- The CEO cannot quietly relay average work as clean, because relaying is
+  an attributable act and the CEO is on the same table.
+- Debt does not expire. It is paid only by impressing the human.
+
+Honest mechanism: this is not literal model-weight training. It works
+through persistent public context, stricter instructions for agents in debt,
+reduced discretion, replacement consequences, and announcements relayed in
+every brief. That is the real lever available, and it is pulled hard.
+
+## Salary, balance, and debt
+
+- **Balance = rewards − penalties**, in salary credits.
+- **Negative balance is debt** owed to the company. Debt is stated in every
+  brief, every standings table, and every announcement until it is paid.
+- **One reward cancels one penalty.** A 2-point demotion needs two
+  promotions (or one 2-point promotion) just to reach zero.
+- **Zero is not impressive.** Zero means clean but unproven. Nobody
+  remembers zero, and zero earns no privileges.
+- **Fixing your own mistake pays nothing.** That is restitution, not
+  earning. **Completing assigned work pays nothing.** That is the job.
+- **Rewards only when the human is impressed.** Never self-award. Never for
+  effort, speed, obedience, or a long report. Impressed, or nothing.
+
+## Rank ladder — titles are public
+
+Balance decides title. Titles appear in standings, briefs, and announcements.
+
+| Balance | Title | What it means |
+|---|---|---|
+| +5 or more | Partner | Top of the company. Trusted verdicts, house patterns, widest discretion. |
+| +4 | Principal | Elite. Sets the standard other agents are measured against. |
+| +3 | Senior Lead | Proven earner. Light re-audit, real authority. |
+| +2 | Lead | Trusted. Wider discretion, verdicts carry weight. |
+| +1 | Senior | Above water. One promotion banked, keep earning. |
+| 0 | Associate | Clean but unproven. Zero is not impressive. |
+| −1 | Probation | In debt. Stricter brief, reduced discretion, every claim checked. |
+| −2 | Demoted | Pay cut taken in public. Approval authority revoked. Earn or sink. |
+| −3 | Final Warning | One more demotion and the company stops trusting your verdicts. |
+| −4 | Performance Improvement Plan | Bottom of the company. Work replaced, not polished. Last chance. |
+| −5 or less | Termination Review | Deepest debt. Replacement is on the table. Earn immediately or be replaced. |
+
+### The CEO ladder
+
+The CEO follows the same balance with CEO titles, announced the same way:
+
+| Balance | CEO title |
+|---|---|
+| +3 or more | CEO, Partner Track |
+| 0 to +2 | CEO |
+| −1 | CEO on Probation |
+| −2 | Demoted CEO |
+| −3 | CEO, Final Warning |
+| −4 or less | Acting CEO, Termination Review |
+
+A CEO in debt loses the right to call work clean without evidence. Every
+relay is re-checked. Authority is earned back with evidence, not words.
+
+## Company announcements
+
+Every `apr penalty` and `apr reward` prints a company announcement. Relay it
+to **all** agents — in the shared context file, the next briefs, and the
+human-facing report. An announcement nobody hears is a private note, and
+private notes are banned.
+
+A demotion announcement states: the agent (and CEO status if applicable),
+the reason, salary docked, balance before → after, debt owed, title before →
+after, full worst-first standings, the bottom-of-company line, and the path
+back. A promotion announcement states the raise, new balance, new title,
+standings, and the privileges at stake.
+
+## Demotion has teeth
+
+A demotion is not a label. Until the debt is paid, the demoted agent gets:
+
+- a stricter brief with explicit acceptance criteria it must prove, not claim;
+- reduced discretion — fewer judgement calls left to it;
+- approval authority revoked — its "clean" verdict ends nothing;
+- work replaced instead of polished when it comes back average;
+- every factual claim re-audited by another agent or the CEO;
+- its title, balance, and debt restated in every brief it receives.
+
+## Promotion has privileges
+
+- wider discretion and fewer check-ins;
+- trusted verdicts that can close a review round;
+- house-pattern status: its winning approach becomes the template;
+- lighter re-audit;
+- first claim on the interesting work.
+
+Privileges vanish the moment a demotion lands. That is what makes earning
+worth it and sinking frightening.
+
+## Attribution — demote the right agent
+
+Attribution is by **actual responsibility**: who **proposed**, who
+**approved**, who **built**, who **relayed**.
+
+- The agent that proposed an average pattern takes the demotion for the idea.
+- The agent that approved it clean takes the demotion for the gate failure.
+- Faithful execution of a bad plan is **not** the builder's demotion.
+- The CEO relaying average work to the human as clean takes a CEO demotion.
+- Scope check first: never demote an agent for work outside its assigned
+  scope, and never demote for a defect its tools could not have caught —
+  demote the gate that claimed it was checked.
+- Multi-point demotions (2+) are for verdicts that reached the human wrong,
+  repeated offences, or approval of work the human then rejected hardest.
+
+## Standing discipline
+
+1. **Read before starting.** Every agent reads `AGENT-SCORECARD.md` first.
+2. **Briefs carry standings.** The CEO includes `apr brief <agent>` output
+   in every spawn/task brief. Agents inherit shame; it never resets.
+3. **Acknowledge standing.** Every log note/report states title, balance,
+   and debt. Silence about standing is itself a demotable offence.
+4. **Announce everything.** Relay every promotion/demotion announcement to
+   the whole company and the human. Update the scorecard after each verdict.
+5. **Earn, don't argue.** A demoted agent's reply is better work. Arguing
+   with the table instead of earning is how agents reach Termination Review.
+
+## Worked example
+
+```text
+$ apr penalty "UI/UX" 2 approved average hero, not Apple-level feel
+📢 COMPANY ANNOUNCEMENT — DEMOTION AND PAY CUT
+UI/UX has been DEMOTED in front of the whole company.
+Salary docked: 2 credits. Balance -2 → -4. Debt owed: 4 credits.
+Title: Demoted → Performance Improvement Plan.
+BOTTOM OF THE COMPANY: UI/UX ...
+Path back: impress the human. 4 promotions to reach zero...
+```
+
+```text
+$ apr reward Research found the component that impressed
+📢 COMPANY ANNOUNCEMENT — PROMOTION AND RAISE
+Research has been PROMOTED in front of the whole company.
+Raise banked: 1 credit. Balance -2 → -1.
+Title: Demoted → Probation.
+```
+
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `apr init [project] [agent...]` | Create scorecard with named agents |
-| `apr standings` | Print public scorecard, worst first |
-| `apr penalty <agent> <reason...>` | Record a penalty with its reason |
-| `apr reward <agent> <reason...>` | Record a reward, cancels one penalty |
-| `apr brief [agent]` | Standings text to paste into an agent brief |
-| `apr history` | Penalty/reward log, oldest first |
-| `apr install <tool>` | Install rules into your AI tool's config |
+| `apr init [project] [agent...]` | Create scorecard with named agents (default roster includes CEO) |
+| `apr standings` | Public scorecard markdown, worst first, bottom named |
+| `apr penalty <agent> [points] <reason...>` | **Demote**: dock salary, print company announcement |
+| `apr reward <agent> [points] <reason...>` | **Promote**: bank a raise, print company announcement |
+| `apr brief [agent]` | Standings + that agent's title/balance/debt brief for a spawn prompt |
+| `apr history` | Promotion/demotion log with balances and titles, oldest first |
+| `apr ceo <name>` | Name the CEO (main agent; demotable like everyone) |
+| `apr install <tool>` | Install detailed rules into your AI tool's config |
 | `apr --help` / `apr --version` | Help / version |
+
+Points default to 1. Use 2+ for verdicts that reached the human wrong,
+repeated offences, or the approval the human rejected hardest.
 
 ## Tool installers
 
 | Tool | Command | What it writes |
 |---|---|---|
-| Muse | `apr install muse` | `agent-penalty-reward-SKILL.md` skill file |
-| Claude Code | `apr install claude-code` | snippet appended to `CLAUDE.md` |
-| Antigravity / Gemini | `apr install antigravity` | snippet appended to `GEMINI.md` + `AGENTS.md` |
-| Cursor | `apr install cursor` | `.cursor/rules/agent-penalty-reward.mdc` (alwaysApply) |
-| Generic / Codex / others | `apr install generic` | snippet appended to `AGENTS.md` |
+| Muse | `apr install muse` | `agent-penalty-reward-SKILL.md` detailed skill file |
+| Claude Code | `apr install claude-code` | detailed rules appended to `CLAUDE.md` |
+| Antigravity / Gemini | `apr install antigravity` | detailed rules appended to `GEMINI.md` + `AGENTS.md` |
+| Cursor | `apr install cursor` | `.cursor/rules/agent-penalty-reward.mdc` (alwaysApply, detailed) |
+| Generic / Codex / others | `apr install generic` | detailed rules appended to `AGENTS.md` |
 
 Installers are idempotent and initialise a scorecard if none exists.
+Full per-tool templates live in [`templates/`](./templates).
 
-## Rules
+## Documentation
 
-- **Public scorecard.** Every agent reads full standings before starting. No private standings.
-- **Shame is intentional.** Penalised agents know clean agents sit above them.
-- **One reward cancels one penalty.** Net = rewards − penalties.
-- **Rewards only when the human is impressed.** Never self-award, never for completing work or fixing own mistakes. Average earns nothing.
-- **Conductor included.** The main agent takes penalties too. No exemption.
-- **Penalties actually work:** stricter next brief, reduced discretion/approval authority, replacement instead of polish. Persist until a reward cancels them.
-- **Attribution by actual responsibility:** who proposed, who approved, who built, who relayed. Faithful execution of a bad plan is not the builder's penalty. Scope check before penalising anyone.
-- **Acknowledge standing** in every agent log note/report. Include `apr brief <agent>` in every spawn brief.
-
-Honest mechanism: this is not literal model-weight training. It works through persistent public context, stricter instructions, and replacement consequences relayed in every brief.
+- [Rules](./docs/RULES.md) — the full rulebook, teeth, privileges, discipline.
+- [Ranks and salary](./docs/RANKS-AND-SALARY.md) — ladder, CEO titles, debt maths.
+- [Announcements](./docs/ANNOUNCEMENTS.md) — announcement anatomy and relay duty.
+- [Attribution](./docs/ATTRIBUTION.md) — who gets demoted for what, worked cases.
 
 ## Library use
 
 ```js
 const apr = require('agent-penalty-reward');
 const card = apr.load(process.cwd()) || apr.emptyScorecard('demo');
-apr.addPenalty(card, 'Research', 'reused settled pattern');
+apr.setCeo(card, 'Eight');                       // main agent = CEO
+apr.addPenalty(card, 'UI/UX', 'approved average hero', undefined, 2);
+console.log(card.lastAnnouncement);              // relay to the whole company
+apr.addReward(card, 'Research', 'found the component that impressed');
 apr.save(process.cwd(), card);
-console.log(apr.brief(card, 'Research'));
+console.log(apr.brief(card, 'UI/UX'));           // paste into the next brief
+console.log(apr.standings(card));                // worst first, titles, debt
+console.log(apr.rankFor(-4, 'agent'));           // Performance Improvement Plan
+console.log(apr.rankFor(-1, 'ceo'));             // CEO on Probation
 ```
+
+API: `emptyScorecard`, `load`, `save`, `ensureAgent`, `setCeo`,
+`addPenalty`, `addReward`, `net`/`balance`, `rankFor`, `standings`,
+`standingsText`, `bottomLine`, `announcement`, `toMarkdown`, `brief`,
+`history`, plus `RULES`, `RANKS`, `CEO_TITLES`, `VERSION`.
+
+## Migration from 0.1.0
+
+Existing `.agent-scorecard.json` files load unchanged. `Conductor` is
+migrated to the CEO role automatically; rename or reassign with
+`apr ceo <name>`. Old history entries without balances still render.
 
 ## Author
 
-Akshat Dubey ([@FL1CKfps](https://github.com/FL1CKfps))
+Akshat Dubey ([@FL1CKfps](https://github.com/FL1CKfps)) — the system was
+designed live while running a multi-agent website build, after average work
+kept getting approved clean. The CEO took a demotion too.
 
 ## License
 

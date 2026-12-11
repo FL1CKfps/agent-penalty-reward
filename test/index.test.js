@@ -17,8 +17,8 @@ test('penalty, reward cancels, standings sorted worst first', () => {
   assert.strictEqual(s[0].net, -1);
   assert.strictEqual(card.agents.Research.penalties.length, 2);
   assert.strictEqual(lib.net(card.agents.Research), -1);
-  assert.match(lib.toMarkdown(card), /\| Research \| 2 \(/);
-  assert.match(lib.brief(card, 'UI/UX'), /penalised/);
+  assert.match(lib.toMarkdown(card), /\| Research \| Probation \| -1 \| 2 \(/);
+  assert.match(lib.brief(card, 'UI/UX'), /DEBT/);
 });
 
 test('save/load roundtrip writes json + markdown', () => {
@@ -55,8 +55,8 @@ test('history logs penalties and rewards in order', () => {
   lib.addReward(card, 'Research', 'impressed', '2026-12-12');
   const h = lib.history(card);
   assert.strictEqual(h.length, 2);
-  assert.match(h[0], /PENALTY\s+Research: average/);
-  assert.match(h[1], /REWARD\s+Research: impressed/);
+  assert.match(h[0], /DEMOTION\s+Research: average/);
+  assert.match(h[1], /PROMOTION\s+Research: impressed/);
 });
 
 test('corrupt scorecard gives a clear error', () => {
@@ -76,10 +76,58 @@ test('cli: init, penalty, reward, history, install idempotent', () => {
   runCli(['init', 'demo', 'Research', 'Coder'], dir);
   runCli(['penalty', 'Research', 'approved', 'average'], dir);
   runCli(['reward', 'Research', 'impressed', 'the', 'human'], dir);
-  assert.match(runCli(['standings'], dir), /\| Research \| 1 .*\| 1 .*\| 0 \|/);
-  assert.match(runCli(['history'], dir), /PENALTY/);
+  assert.match(runCli(['standings'], dir), /\| Research \| Associate \| \+0 \| 1 .*\| 1 /);
+  assert.match(runCli(['history'], dir), /DEMOTION/);
   runCli(['install', 'claude-code'], dir);
   const once = fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8');
   runCli(['install', 'claude-code'], dir);
   assert.strictEqual(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8'), once);
+});
+
+
+test('harsh: ranks, debt, bottom shame, announcement', () => {
+  const card = lib.emptyScorecard('demo');
+  ['Research', 'UI/UX', 'Audit', 'Coder', 'CEO'].forEach(a => lib.ensureAgent(card, a));
+  lib.addPenalty(card, 'UI/UX', 'approved average hero', undefined, 2);
+  lib.addPenalty(card, 'UI/UX', 'not Apple-level feel', undefined, 2);
+  lib.addPenalty(card, 'CEO', 'relayed average as clean');
+  const s = lib.standings(card);
+  assert.strictEqual(s[0].name, 'UI/UX');
+  assert.strictEqual(s[0].title, 'Performance Improvement Plan');
+  assert.strictEqual(s[0].debt, 4);
+  assert.match(card.lastAnnouncement, /COMPANY ANNOUNCEMENT/);
+  assert.match(lib.bottomLine(card), /BOTTOM OF THE COMPANY: UI\/UX/);
+  assert.match(lib.brief(card, 'UI/UX'), /DEBT of 4/);
+  assert.strictEqual(lib.rankFor(-1, 'ceo').title, 'CEO on Probation');
+  assert.strictEqual(lib.rankFor(-5, 'agent').title, 'Termination Review');
+  assert.strictEqual(lib.rankFor(5, 'agent').title, 'Partner');
+});
+
+test('harsh: CEO demotion announced, promotion cancels debt', () => {
+  const card = lib.emptyScorecard('demo');
+  lib.setCeo(card, 'Eight');
+  lib.addPenalty(card, 'Eight', 'relayed average as clean');
+  assert.match(card.lastAnnouncement, /Eight, the CEO has been DEMOTED/);
+  assert.match(card.lastAnnouncement, /CEO on Probation/);
+  lib.addReward(card, 'Eight', 'caught the defect before the human did');
+  assert.match(card.lastAnnouncement, /PROMOTION AND RAISE/);
+  assert.strictEqual(lib.net(card.agents.Eight), 0);
+});
+
+test('cli: multi-point demotion announcement and ceo command', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apr-'));
+  runCli(['init', 'demo', 'Research', 'UI/UX', 'CEO'], dir);
+  const out = runCli(['penalty', 'UI/UX', '2', 'approved', 'average', 'hero'], dir);
+  assert.match(out, /DEMOTION AND PAY CUT/);
+  assert.match(out, /Salary docked: 2 credits/);
+  assert.match(out, /BOTTOM OF THE COMPANY: UI\/UX/);
+  assert.match(runCli(['brief', 'UI/UX'], dir), /DEBT of 2/);
+  assert.match(runCli(['ceo', 'Eight'], dir), /CEO named: Eight/);
+  assert.match(runCli(['standings'], dir), /Eight \(CEO\)/);
+});
+
+test('validation: fractional points rejected', () => {
+  const card = lib.emptyScorecard('demo');
+  assert.throws(() => lib.addPenalty(card, 'Coder', 'bad', undefined, 0), /positive whole number/);
+  assert.throws(() => lib.addReward(card, 'Coder', 'good', undefined, 1.5), /positive whole number/);
 });

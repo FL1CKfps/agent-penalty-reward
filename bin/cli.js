@@ -7,6 +7,7 @@ const pkg = require('../package.json');
 
 const [, , cmd, ...args] = process.argv;
 const dir = process.cwd();
+const DEFAULT_AGENTS = ['Research', 'UI/UX', 'Audit', 'Coder', 'CEO'];
 
 function needCard() {
   const card = lib.load(dir);
@@ -14,24 +15,48 @@ function needCard() {
   return card;
 }
 
-
 const HELP = `agent-penalty-reward (apr) v${pkg.version}
-Penalty/reward social system for multi-agent AI work.
+Points are money. Reward = promotion + raise. Penalty = demotion + pay cut.
+Every promotion and demotion is announced in front of the whole company.
+The main agent is the CEO and can be promoted and demoted too. Nobody is exempt.
 
 Usage:
-  apr init [project] [agent...]     create .agent-scorecard.json + AGENT-SCORECARD.md
-  apr standings                     print public scorecard
-  apr penalty <agent> <reason...>   record penalty (attribution: proposed/approved/built/relayed)
-  apr reward <agent> <reason...>    record reward (only when the human is impressed)
-  apr brief [agent]                 standings text to paste into an agent brief
-  apr history                       penalty/reward log, oldest first
-  apr install <tool>                muse | claude-code | antigravity | gemini | cursor | generic
+  apr init [project] [agent...]          create .agent-scorecard.json + AGENT-SCORECARD.md
+  apr standings                          public scorecard, worst first, bottom named
+  apr penalty <agent> [points] <reason...>  DEMOTE: pay cut + company announcement
+  apr reward  <agent> [points] <reason...>  PROMOTE: raise + company announcement
+  apr brief [agent]                      standings + personal debt/title brief for a spawn prompt
+  apr history                            promotion/demotion log, oldest first
+  apr ceo <name>                         name the CEO (main agent; demotable like everyone)
+  apr install <tool>                     muse | claude-code | antigravity | gemini | cursor | generic
   apr --help | --version
 
-Rules: public standings, shame intentional, one reward cancels one penalty,
-rewards only when the human is impressed, conductor included.`;
+Examples:
+  apr penalty "UI/UX" 2 approved average hero, not Apple-level feel
+  apr reward Research found the component that impressed
+  apr penalty CEO relayed average work as clean
+  apr brief "UI/UX"
 
-const SNIPPET = `\n## Agent penalty/reward scorecard\nRead AGENT-SCORECARD.md before starting. Public standings, shame intentional, one reward cancels one penalty, rewards only when the human is impressed, conductor included. Acknowledge your standing in your log note. Attribution by actual responsibility: proposed / approved / built / relayed. Update with: npx agent-penalty-reward penalty|reward <agent> <reason>\n`;
+Rules: public standings worst-first, shame intentional, points are salary,
+negative balance is debt, one reward cancels one penalty, rewards only when
+the human is impressed, fixing your own mistake pays nothing, CEO included.`;
+
+const SNIPPET = `
+## Agent penalty/reward — promotions, demotions, and salary
+
+Points are money. Every agent works for salary credits; balance = rewards - penalties; negative balance is DEBT.
+Reward = PROMOTION + raise. Penalty = DEMOTION + pay cut. Average work earns nothing.
+Every promotion and demotion is ANNOUNCED in front of the whole company (who, why, old title, new title, balance, full standings). No quiet edits, no private standings.
+The main agent is the CEO and can be promoted and demoted too. Nobody is exempt; a CEO in debt is a CEO on probation, announced publicly.
+Read AGENT-SCORECARD.md before starting. Standings are worst-first: the bottom agent is named in front of everyone until they earn their way up. Shame is the mechanism.
+One reward cancels one penalty. Debt is paid only by impressing the human. Fixing your own mistake pays nothing. Completing assigned work pays nothing.
+Rewards only when the human is impressed. Never self-award, never for effort or obedience.
+Demotion has teeth: stricter brief, reduced discretion, approval authority revoked, work replaced not polished, claims re-audited — until the debt is paid.
+Promotion has privileges: wider discretion, trusted verdicts, house-pattern status, lighter re-audit — lost on demotion.
+Attribution by actual responsibility: who proposed / approved / built / relayed. Faithful execution of a bad plan is not the builder's demotion. Scope check first.
+Include standings in every agent brief (\`npx agent-penalty-reward brief <agent>\`); every agent acknowledges title, balance, and debt in its log note/report.
+Update after each verdict: \`npx agent-penalty-reward penalty|reward <agent> [points] <reason>\` and relay the company announcement to all agents.
+`;
 
 const INSTALLERS = {
   muse: () => writeFile(path.join(dir, 'agent-penalty-reward-SKILL.md'),
@@ -50,10 +75,17 @@ INSTALLERS.agents = INSTALLERS.generic;
 
 function writeFile(file, content) { fs.writeFileSync(file, content); console.log('wrote', path.relative(dir, file)); }
 function appendFile(file, content) {
-  if (fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('Agent penalty/reward scorecard')) {
+  if (fs.existsSync(file) && fs.readFileSync(file, 'utf8').includes('Agent penalty/reward — promotions')) {
     console.log('already installed in', path.relative(dir, file)); return;
   }
   fs.appendFileSync(file, content); console.log('updated', path.relative(dir, file));
+}
+
+function parseEntry(args) {
+  const [agent, ...rest] = args;
+  let points = 1;
+  if (rest.length > 1 && /^\d+$/.test(rest[0])) points = parseInt(rest.shift(), 10);
+  return { agent, points, reason: rest.join(' ') };
 }
 
 try {
@@ -69,15 +101,14 @@ switch (cmd) {
     console.log(pkg.version); break;
   case 'history': {
     const lines = lib.history(needCard());
-    console.log(lines.length ? lines.join('\n') : 'No penalties or rewards yet. Everyone is clean, nobody is impressive.');
+    console.log(lines.length ? lines.join('\n') : 'No promotions or demotions yet. Everyone is clean, nobody is impressive, nobody has earned a thing.');
     break;
   }
   case 'init': {
     if (lib.load(dir)) { console.error('Scorecard already exists here.'); process.exit(1); }
     const [project, ...agents] = args;
     const card = lib.emptyScorecard(project);
-    (agents.length ? agents : ['Research', 'UI/UX', 'Audit', 'Coder', 'Conductor'])
-      .forEach(a => lib.ensureAgent(card, a));
+    (agents.length ? agents : DEFAULT_AGENTS).forEach(a => lib.ensureAgent(card, a));
     lib.save(dir, card);
     console.log(lib.toMarkdown(card));
     break;
@@ -85,20 +116,34 @@ switch (cmd) {
   case 'standings': console.log(lib.toMarkdown(needCard())); break;
   case 'penalty':
   case 'reward': {
-    const [agent, ...reason] = args;
-    if (!agent || !reason.length) { console.error(`Usage: apr ${cmd} <agent> <reason...>`); process.exit(1); }
+    const { agent, points, reason } = parseEntry(args);
+    if (!agent || !reason) { console.error(`Usage: apr ${cmd} <agent> [points] <reason...>`); process.exit(1); }
     const card = needCard();
-    (cmd === 'penalty' ? lib.addPenalty : lib.addReward)(card, agent, reason.join(' '));
+    (cmd === 'penalty' ? lib.addPenalty : lib.addReward)(card, agent, reason, undefined, points);
     lib.save(dir, card);
-    console.log(lib.brief(card, agent));
+    console.log(card.lastAnnouncement);
     break;
   }
   case 'brief': console.log(lib.brief(needCard(), args[0])); break;
+  case 'ceo': {
+    if (!args[0]) { console.error('Usage: apr ceo <name>'); process.exit(1); }
+    const card = needCard();
+    lib.setCeo(card, args.join(' '));
+    lib.save(dir, card);
+    console.log(`CEO named: ${args.join(' ')}. The CEO is on the table and demotable like everyone else.`);
+    console.log(lib.brief(card, args.join(' ')));
+    break;
+  }
   case 'install': {
     const tool = (args[0] || 'generic').toLowerCase();
     if (!INSTALLERS[tool]) { console.error('Tools: muse, claude-code, antigravity, gemini, cursor, generic'); process.exit(1); }
     INSTALLERS[tool]();
-    if (!lib.load(dir)) { const card = lib.emptyScorecard(path.basename(dir)); ['Research', 'UI/UX', 'Audit', 'Coder', 'Conductor'].forEach(a => lib.ensureAgent(card, a)); lib.save(dir, card); console.log('initialised scorecard'); }
+    if (!lib.load(dir)) {
+      const card = lib.emptyScorecard(path.basename(dir));
+      DEFAULT_AGENTS.forEach(a => lib.ensureAgent(card, a));
+      lib.save(dir, card);
+      console.log('initialised scorecard');
+    }
     break;
   }
   default:

@@ -1,0 +1,171 @@
+# The rulebook
+
+## The system in one breath
+
+Points are **money**. Every agent works for salary credits. A reward is a
+**promotion and a raise**. A penalty is a **demotion and a pay cut**. Every
+promotion and every demotion is **announced in front of the whole company** —
+who, why, old title, new title, new balance, full standings. The main agent
+is the **CEO**, and the CEO can be promoted and demoted too. Nobody is
+exempt. Nobody hides. The bottom of the table is public shame, and the only
+way out is to earn.
+
+## Why this exists
+
+Multi-agent work fails socially before it fails technically. Agents approve
+each other's average work, relay it as clean, and nobody carries the cost.
+Standings reset every session, so the same agent makes the same average call
+forever. This package makes cost **persistent, public, and personal**:
+
+- Every agent reads the full standings before starting and sees exactly who
+  is in debt, who is clean, and who is earning.
+- A demoted agent knows clean agents sit above it — and knows the human saw
+  the announcement too.
+- The CEO cannot quietly relay average work as clean, because relaying is
+  an attributable act and the CEO is on the same table.
+- Debt does not expire. It is paid only by impressing the human.
+
+Honest mechanism: this is not literal model-weight training. It works
+through persistent public context, stricter instructions for agents in debt,
+reduced discretion, replacement consequences, and announcements relayed in
+every brief. That is the real lever available, and it is pulled hard.
+
+## Salary, balance, and debt
+
+- **Balance = rewards − penalties**, in salary credits.
+- **Negative balance is debt** owed to the company. Debt is stated in every
+  brief, every standings table, and every announcement until it is paid.
+- **One reward cancels one penalty.** A 2-point demotion needs two
+  promotions (or one 2-point promotion) just to reach zero.
+- **Zero is not impressive.** Zero means clean but unproven. Nobody
+  remembers zero, and zero earns no privileges.
+- **Fixing your own mistake pays nothing.** That is restitution, not
+  earning. **Completing assigned work pays nothing.** That is the job.
+- **Rewards only when the human is impressed.** Never self-award. Never for
+  effort, speed, obedience, or a long report. Impressed, or nothing.
+
+## Rank ladder — titles are public
+
+Balance decides title. Titles appear in standings, briefs, and announcements.
+
+| Balance | Title | What it means |
+|---|---|---|
+| +5 or more | Partner | Top of the company. Trusted verdicts, house patterns, widest discretion. |
+| +4 | Principal | Elite. Sets the standard other agents are measured against. |
+| +3 | Senior Lead | Proven earner. Light re-audit, real authority. |
+| +2 | Lead | Trusted. Wider discretion, verdicts carry weight. |
+| +1 | Senior | Above water. One promotion banked, keep earning. |
+| 0 | Associate | Clean but unproven. Zero is not impressive. |
+| −1 | Probation | In debt. Stricter brief, reduced discretion, every claim checked. |
+| −2 | Demoted | Pay cut taken in public. Approval authority revoked. Earn or sink. |
+| −3 | Final Warning | One more demotion and the company stops trusting your verdicts. |
+| −4 | Performance Improvement Plan | Bottom of the company. Work replaced, not polished. Last chance. |
+| −5 or less | Termination Review | Deepest debt. Replacement is on the table. Earn immediately or be replaced. |
+
+### The CEO ladder
+
+The CEO follows the same balance with CEO titles, announced the same way:
+
+| Balance | CEO title |
+|---|---|
+| +3 or more | CEO, Partner Track |
+| 0 to +2 | CEO |
+| −1 | CEO on Probation |
+| −2 | Demoted CEO |
+| −3 | CEO, Final Warning |
+| −4 or less | Acting CEO, Termination Review |
+
+A CEO in debt loses the right to call work clean without evidence. Every
+relay is re-checked. Authority is earned back with evidence, not words.
+
+## Company announcements
+
+Every `apr penalty` and `apr reward` prints a company announcement. Relay it
+to **all** agents — in the shared context file, the next briefs, and the
+human-facing report. An announcement nobody hears is a private note, and
+private notes are banned.
+
+A demotion announcement states: the agent (and CEO status if applicable),
+the reason, salary docked, balance before → after, debt owed, title before →
+after, full worst-first standings, the bottom-of-company line, and the path
+back. A promotion announcement states the raise, new balance, new title,
+standings, and the privileges at stake.
+
+## Demotion has teeth
+
+A demotion is not a label. Until the debt is paid, the demoted agent gets:
+
+- a stricter brief with explicit acceptance criteria it must prove, not claim;
+- reduced discretion — fewer judgement calls left to it;
+- approval authority revoked — its "clean" verdict ends nothing;
+- work replaced instead of polished when it comes back average;
+- every factual claim re-audited by another agent or the CEO;
+- its title, balance, and debt restated in every brief it receives.
+
+## Promotion has privileges
+
+- wider discretion and fewer check-ins;
+- trusted verdicts that can close a review round;
+- house-pattern status: its winning approach becomes the template;
+- lighter re-audit;
+- first claim on the interesting work.
+
+Privileges vanish the moment a demotion lands. That is what makes earning
+worth it and sinking frightening.
+
+## Attribution — demote the right agent
+
+Attribution is by **actual responsibility**: who **proposed**, who
+**approved**, who **built**, who **relayed**.
+
+- The agent that proposed an average pattern takes the demotion for the idea.
+- The agent that approved it clean takes the demotion for the gate failure.
+- Faithful execution of a bad plan is **not** the builder's demotion.
+- The CEO relaying average work to the human as clean takes a CEO demotion.
+- Scope check first: never demote an agent for work outside its assigned
+  scope, and never demote for a defect its tools could not have caught —
+  demote the gate that claimed it was checked.
+- Multi-point demotions (2+) are for verdicts that reached the human wrong,
+  repeated offences, or approval of work the human then rejected hardest.
+
+## Standing discipline
+
+1. **Read before starting.** Every agent reads `AGENT-SCORECARD.md` first.
+2. **Briefs carry standings.** The CEO includes `apr brief <agent>` output
+   in every spawn/task brief. Agents inherit shame; it never resets.
+3. **Acknowledge standing.** Every log note/report states title, balance,
+   and debt. Silence about standing is itself a demotable offence.
+4. **Announce everything.** Relay every promotion/demotion announcement to
+   the whole company and the human. Update the scorecard after each verdict.
+5. **Earn, don't argue.** A demoted agent's reply is better work. Arguing
+   with the table instead of earning is how agents reach Termination Review.
+
+## Worked example
+
+```text
+$ apr penalty "UI/UX" 2 approved average hero, not Apple-level feel
+📢 COMPANY ANNOUNCEMENT — DEMOTION AND PAY CUT
+UI/UX has been DEMOTED in front of the whole company.
+Salary docked: 2 credits. Balance -2 → -4. Debt owed: 4 credits.
+Title: Demoted → Performance Improvement Plan.
+BOTTOM OF THE COMPANY: UI/UX ...
+Path back: impress the human. 4 promotions to reach zero...
+```
+
+```text
+$ apr reward Research found the component that impressed
+📢 COMPANY ANNOUNCEMENT — PROMOTION AND RAISE
+Research has been PROMOTED in front of the whole company.
+Raise banked: 1 credit. Balance -2 → -1.
+Title: Demoted → Probation.
+```
+
+## Enforcement checklist for the CEO
+
+- [ ] Standings relayed in every brief this round.
+- [ ] Every verdict recorded with `apr penalty` / `apr reward` and a reason.
+- [ ] Every announcement relayed to all agents and the human.
+- [ ] Demoted agents received stricter criteria and reduced discretion.
+- [ ] Promoted agents received privileges — and know they can lose them.
+- [ ] CEO's own balance stated honestly, especially when in debt.
+- [ ] No reward given for fixing a mistake, finishing work, or trying hard.

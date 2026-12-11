@@ -1,7 +1,7 @@
 {
   "name": "agent-penalty-reward",
-  "version": "0.1.0",
-  "description": "Penalty/reward social system for multi-agent AI work. Public scorecard, shame intentional, rewards cancel penalties. Works with Muse, Claude Code, Antigravity/Gemini, Cursor, and any AGENTS.md tool.",
+  "version": "0.2.0",
+  "description": "Harsh penalty/reward social system for multi-agent AI work. Points are salary: reward is promotion, penalty is demotion, announced company-wide, CEO included. Muse, Claude Code, Antigravity/Gemini, Cursor, AGENTS.md.",
   "author": {
     "name": "Akshat Dubey",
     "url": "https://github.com/FL1CKfps"
@@ -29,7 +29,13 @@
     "codex",
     "agents-md",
     "subagents",
-    "ai-coding"
+    "ai-coding",
+    "promotion",
+    "demotion",
+    "salary",
+    "shame",
+    "accountability",
+    "ceo"
   ],
   "main": "src/index.js",
   "exports": {
@@ -44,6 +50,7 @@
     "bin",
     "src",
     "templates",
+    "docs",
     "README.md",
     "CHANGELOG.md",
     "LICENSE"
