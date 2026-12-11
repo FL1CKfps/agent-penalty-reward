@@ -23,7 +23,22 @@ function emptyScorecard(project) {
 function load(dir) {
   const file = path.join(dir || process.cwd(), JSON_FILE);
   if (!fs.existsSync(file)) return null;
-  return JSON.parse(fs.readFileSync(file, 'utf8'));
+  let card;
+  try { card = JSON.parse(fs.readFileSync(file, 'utf8')); }
+  catch (e) { throw new Error(`Corrupt scorecard ${file}: ${e.message}. Fix or delete it, then run: apr init`); }
+  if (!card || typeof card !== 'object' || typeof card.agents !== 'object' || card.agents === null) {
+    throw new Error(`Invalid scorecard ${file}: expected an object with an "agents" object.`);
+  }
+  if (!Array.isArray(card.history)) card.history = [];
+  return card;
+}
+
+function esc(text) { return String(text).replace(/\|/g, '\\|').replace(/\r?\n/g, ' '); }
+
+function checkEntry(agent, reason) {
+  if (!agent || !String(agent).trim()) throw new Error('Agent name is required.');
+  if (!reason || !String(reason).trim()) throw new Error('A reason is required. Penalties and rewards must say why.');
+  return [String(agent).trim(), String(reason).trim()];
 }
 
 function save(dir, card) {
@@ -39,6 +54,7 @@ function ensureAgent(card, name) {
 }
 
 function addPenalty(card, agent, reason, date) {
+  [agent, reason] = checkEntry(agent, reason);
   const a = ensureAgent(card, agent);
   const entry = { reason, date: date || new Date().toISOString().slice(0, 10) };
   a.penalties.push(entry);
@@ -47,6 +63,7 @@ function addPenalty(card, agent, reason, date) {
 }
 
 function addReward(card, agent, reason, date) {
+  [agent, reason] = checkEntry(agent, reason);
   const a = ensureAgent(card, agent);
   const entry = { reason, date: date || new Date().toISOString().slice(0, 10) };
   a.rewards.push(entry);
@@ -65,12 +82,12 @@ function standings(card) {
 function toMarkdown(card) {
   const rows = standings(card).map(s => {
     const p = s.penalties.length
-      ? `${s.penalties.length} (${s.penalties.map(x => x.reason).join('; ')})`
+      ? `${s.penalties.length} (${s.penalties.map(x => esc(x.reason)).join('; ')})`
       : '0';
     const r = s.rewards.length
-      ? `${s.rewards.length} (${s.rewards.map(x => x.reason).join('; ')})`
+      ? `${s.rewards.length} (${s.rewards.map(x => esc(x.reason)).join('; ')})`
       : '0';
-    return `| ${s.name} | ${p} | ${r} | ${s.net} |`;
+    return `| ${esc(s.name)} | ${p} | ${r} | ${s.net} |`;
   });
   return [
     '## Agent scorecard (penalty/reward)',
@@ -97,4 +114,9 @@ function brief(card, agent) {
   return out;
 }
 
-module.exports = { JSON_FILE, MD_FILE, RULES, emptyScorecard, load, save, ensureAgent, addPenalty, addReward, net, standings, toMarkdown, brief };
+function history(card) {
+  return (card.history || []).map(h =>
+    `${h.date}  ${h.type === 'penalty' ? 'PENALTY' : 'REWARD '}  ${h.agent}: ${h.reason}`);
+}
+
+module.exports = { JSON_FILE, MD_FILE, RULES, emptyScorecard, load, save, ensureAgent, addPenalty, addReward, net, standings, toMarkdown, brief, history };

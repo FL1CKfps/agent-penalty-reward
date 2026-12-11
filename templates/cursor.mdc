@@ -3,3 +3,5 @@ description: Agent penalty/reward scorecard for multi-agent work
 alwaysApply: true
 ---
 Read AGENT-SCORECARD.md before starting. Public standings, shame intentional, one reward cancels one penalty, rewards only when the human is impressed, conductor included. Acknowledge your standing in your log note. Attribution by actual responsibility: proposed / approved / built / relayed. Update with: npx agent-penalty-reward penalty|reward <agent> <reason>
+
+Cursor: this rule is alwaysApply, so standings discipline applies to every chat/agent session in this repo.

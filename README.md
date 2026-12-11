@@ -1,5 +1,10 @@
 # agent-penalty-reward
 
+[![npm version](https://img.shields.io/npm/v/agent-penalty-reward.svg)](https://www.npmjs.com/package/agent-penalty-reward)
+[![npm downloads](https://img.shields.io/npm/dm/agent-penalty-reward.svg)](https://www.npmjs.com/package/agent-penalty-reward)
+[![license](https://img.shields.io/npm/l/agent-penalty-reward.svg)](./LICENSE)
+[![node](https://img.shields.io/node/v/agent-penalty-reward.svg)](https://nodejs.org)
+
 Penalty/reward social system for multi-agent AI work. Public scorecard, shame intentional, rewards cancel penalties. Like training: agents see every other agent's penalties, feel the gap to clean agents, and work to earn rewards back.
 
 Works with **Muse, Claude Code, Antigravity / Gemini, Cursor**, and any tool that reads `AGENTS.md`. Zero dependencies, Node >= 18.
@@ -25,6 +30,31 @@ apr brief Research             # paste into the agent's next brief
 ```
 
 State lives in your repo: `.agent-scorecard.json` (source of truth) + `AGENT-SCORECARD.md` (generated, human/agent readable). Commit both. Standings persist across sessions and tools.
+
+`apr standings` prints the public scorecard, worst first, so penalised agents sit at the top where everyone sees them:
+
+```markdown
+| Agent | Penalties | Rewards | Net |
+|---|---|---|---|
+| Research | 2 (approved average hero pattern; not hunting new components) | 0 | -2 |
+| UI/UX | 2 (approved average hero pattern; not Apple-level feel) | 0 | -2 |
+| Conductor | 1 (relayed average work as clean) | 0 | -1 |
+| Audit | 0 | 0 | 0 |
+| Coder | 0 | 0 | 0 |
+```
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `apr init [project] [agent...]` | Create scorecard with named agents |
+| `apr standings` | Print public scorecard, worst first |
+| `apr penalty <agent> <reason...>` | Record a penalty with its reason |
+| `apr reward <agent> <reason...>` | Record a reward, cancels one penalty |
+| `apr brief [agent]` | Standings text to paste into an agent brief |
+| `apr history` | Penalty/reward log, oldest first |
+| `apr install <tool>` | Install rules into your AI tool's config |
+| `apr --help` / `apr --version` | Help / version |
 
 ## Tool installers
 

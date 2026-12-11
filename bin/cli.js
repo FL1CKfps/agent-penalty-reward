@@ -3,6 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const lib = require('../src/index.js');
+const pkg = require('../package.json');
 
 const [, , cmd, ...args] = process.argv;
 const dir = process.cwd();
@@ -12,6 +13,23 @@ function needCard() {
   if (!card) { console.error('No scorecard here. Run: apr init [project] [agent...]'); process.exit(1); }
   return card;
 }
+
+
+const HELP = `agent-penalty-reward (apr) v${pkg.version}
+Penalty/reward social system for multi-agent AI work.
+
+Usage:
+  apr init [project] [agent...]     create .agent-scorecard.json + AGENT-SCORECARD.md
+  apr standings                     print public scorecard
+  apr penalty <agent> <reason...>   record penalty (attribution: proposed/approved/built/relayed)
+  apr reward <agent> <reason...>    record reward (only when the human is impressed)
+  apr brief [agent]                 standings text to paste into an agent brief
+  apr history                       penalty/reward log, oldest first
+  apr install <tool>                muse | claude-code | antigravity | gemini | cursor | generic
+  apr --help | --version
+
+Rules: public standings, shame intentional, one reward cancels one penalty,
+rewards only when the human is impressed, conductor included.`;
 
 const SNIPPET = `\n## Agent penalty/reward scorecard\nRead AGENT-SCORECARD.md before starting. Public standings, shame intentional, one reward cancels one penalty, rewards only when the human is impressed, conductor included. Acknowledge your standing in your log note. Attribution by actual responsibility: proposed / approved / built / relayed. Update with: npx agent-penalty-reward penalty|reward <agent> <reason>\n`;
 
@@ -38,7 +56,22 @@ function appendFile(file, content) {
   fs.appendFileSync(file, content); console.log('updated', path.relative(dir, file));
 }
 
+try {
 switch (cmd) {
+  case undefined:
+  case '--help':
+  case '-h':
+  case 'help':
+    console.log(HELP); break;
+  case '--version':
+  case '-v':
+  case 'version':
+    console.log(pkg.version); break;
+  case 'history': {
+    const lines = lib.history(needCard());
+    console.log(lines.length ? lines.join('\n') : 'No penalties or rewards yet. Everyone is clean, nobody is impressive.');
+    break;
+  }
   case 'init': {
     if (lib.load(dir)) { console.error('Scorecard already exists here.'); process.exit(1); }
     const [project, ...agents] = args;
@@ -69,11 +102,11 @@ switch (cmd) {
     break;
   }
   default:
-    console.log(`agent-penalty-reward (apr)
-  apr init [project] [agent...]     create .agent-scorecard.json + AGENT-SCORECARD.md
-  apr standings                     print public scorecard
-  apr penalty <agent> <reason...>   record penalty (attribution: proposed/approved/built/relayed)
-  apr reward <agent> <reason...>    record reward (only when the human is impressed)
-  apr brief [agent]                 standings text to paste into an agent brief
-  apr install <tool>                muse | claude-code | antigravity | gemini | cursor | generic`);
+    console.error(`Unknown command: ${cmd}\n`);
+    console.error(HELP);
+    process.exit(1);
+}
+} catch (e) {
+  console.error(`apr: ${e.message}`);
+  process.exit(1);
 }
