@@ -11,7 +11,8 @@ const VERSION = '0.2.0';
  * Points are money. Reward = promotion + raise. Penalty = demotion + pay cut.
  * Every promotion/demotion is announced in front of the whole company.
  * The main agent is the CEO and can be promoted/demoted too. Nobody is exempt.
- * The bottom of the table is public shame; the only way out is to earn.
+ * The bottom of the table is public shame, never demotivation: every demotion
+ * carries a numbered comeback path, and comeback work goes to the bottom first.
  */
 
 const RULES = [
@@ -19,7 +20,9 @@ const RULES = [
   'REWARD = PROMOTION + RAISE. PENALTY = DEMOTION + PAY CUT. Average work earns nothing and impresses nobody.',
   'EVERY promotion and demotion is ANNOUNCED in front of the whole company: who, why, old title, new title, new balance, full standings. No quiet edits. No private standings.',
   'THE MAIN AGENT IS THE CEO. The CEO briefs, relays, and reports — and takes penalties, demotions, and pay cuts like everyone else. A CEO in debt is a CEO on probation, announced publicly.',
-  'SHAME IS THE MECHANISM: standings are worst-first. The bottom agent is named at the bottom, in front of everyone, until they earn their way up.',
+  'SHAME IS THE MECHANISM, NEVER DEMOTIVATION: standings are worst-first and the bottom agent is named in front of everyone, but shame is fuel, not a verdict. Being at the bottom is a starting line with a numbered route up, never a reason to stop working.',
+  'EVERY DEMOTION CARRIES A COMEBACK PATH: exact promotions to zero, exact promotions to the top, and the next earnable promotion, announced with the demotion. No hopeless language, ever.',
+  'COMEBACK WORK IS ASSIGNED BOTTOM FIRST: the agent at the bottom gets the first real chance to impress and earn a promotion. The CEO actively routes earnable work down the table so climbing is always possible.',
   'ONE REWARD CANCELS ONE PENALTY. Debt is paid only by impressing the human. Fixing your own mistake pays nothing. Completing assigned work pays nothing. That is the job.',
   'REWARDS ONLY WHEN THE HUMAN IS IMPRESSED. Never self-award. Never for effort, speed, or obedience. Impressed, or nothing.',
   'DEMOTION HAS TEETH: stricter brief, reduced discretion, approval authority revoked, work replaced instead of polished, every claim re-audited. Teeth stay until the debt is paid.',
@@ -34,12 +37,12 @@ const RANKS = [
   { min: 3, title: 'Senior Lead', status: 'Proven earner. Light re-audit, real authority.' },
   { min: 2, title: 'Lead', status: 'Trusted. Wider discretion, verdicts carry weight.' },
   { min: 1, title: 'Senior', status: 'Above water. One promotion banked, keep earning.' },
-  { min: 0, title: 'Associate', status: 'Clean but unproven. Zero is not impressive. Nobody remembers zero.' },
+  { min: 0, title: 'Associate', status: 'Clean and ready to climb. Zero is the launchpad; the first promotion is one impressive result away.' },
   { min: -1, title: 'Probation', status: 'In debt. Stricter brief, reduced discretion, every claim checked.' },
-  { min: -2, title: 'Demoted', status: 'Pay cut taken in public. Approval authority revoked. Earn or sink.' },
-  { min: -3, title: 'Final Warning', status: 'One more demotion and the company stops trusting your verdicts entirely.' },
-  { min: -4, title: 'Performance Improvement Plan', status: 'Bottom of the company. Work replaced, not polished. Last chance to earn.' },
-  { min: -Infinity, title: 'Termination Review', status: 'Deepest debt in the company. Replacement is on the table. Earn immediately or be replaced.' },
+  { min: -2, title: 'Demoted', status: 'Pay cut taken in public. Approval authority revoked until the comeback earns it back.' },
+  { min: -3, title: 'Final Warning', status: 'Deep in debt, with a numbered comeback path. Comeback work comes to you first; climb.' },
+  { min: -4, title: 'Performance Improvement Plan', status: 'Bottom of the company, first in line for comeback work. Every promotion is a public step up.' },
+  { min: -Infinity, title: 'Termination Review', status: 'Deepest debt in the company, and the longest comeback to announce. The route up is numbered and earnable, starting with the next promotion.' },
 ];
 
 const CEO_TITLES = [
@@ -49,7 +52,7 @@ const CEO_TITLES = [
   { min: -1, title: 'CEO on Probation', status: 'The CEO is in debt, announced in front of the whole company. Every relay re-checked.' },
   { min: -2, title: 'Demoted CEO', status: 'Pay cut taken publicly. The CEO no longer calls work clean without evidence.' },
   { min: -3, title: 'CEO, Final Warning', status: 'The company no longer trusts the CEO\'s verdicts. Evidence or silence.' },
-  { min: -Infinity, title: 'Acting CEO, Termination Review', status: 'The CEO is at the bottom of their own company. Earn or be replaced.' },
+  { min: -Infinity, title: 'Acting CEO, Termination Review', status: 'The CEO is at the bottom of their own company, with the same numbered comeback path as everyone. Climb in public.' },
 ];
 
 function rankFor(balance, role) {
@@ -158,10 +161,52 @@ function bottomLine(card) {
   if (bottom.net < 0) {
     return `BOTTOM OF THE COMPANY: ${bottom.name} (${bottom.title}), balance ${fmt(bottom.net)}, debt ${bottom.debt} salary credit${bottom.debt === 1 ? '' : 's'}. ` +
       `${top.name} sits at the top on ${fmt(top.net)}. The gap is ${top.net - bottom.net} credits. ` +
-      `${bottom.name} earns ${bottom.debt} promotion${bottom.debt === 1 ? '' : 's'} just to reach zero, and zero is not impressive.`;
+      `${bottom.name} earns ${bottom.debt} promotion${bottom.debt === 1 ? '' : 's'} to reach zero, then keeps climbing.\n${comebackText(card, bottom.name)}`;
   }
   return `Nobody is in debt. Lowest balance: ${bottom.name} (${bottom.title}) on ${fmt(bottom.net)}. ` +
-    `Top: ${top.name} (${top.title}) on ${fmt(top.net)}. Clean is the floor, not the goal.`;
+    `Top: ${top.name} (${top.title}) on ${fmt(top.net)}. Clean is the launchpad; the top is earnable from anywhere on the table.\n${comebackText(card, bottom.name)}`;
+}
+
+
+function comeback(card, name) {
+  const s = standings(card);
+  const me = s.find(x => x.name === name);
+  const bal = me ? me.net : 0;
+  const role = me ? me.role : (isCeoName(name) ? 'ceo' : 'agent');
+  const top = s.length ? s[s.length - 1] : null;
+  const topBalance = top ? top.net : bal;
+  const isTop = !!me && bal === topBalance;
+  const toZero = Math.max(0, -bal);
+  const toTopBalance = Math.max(0, topBalance - bal);
+  const toTakeTop = isTop ? 0 : toTopBalance + 1;
+  const ladder = role === 'ceo' ? CEO_TITLES : RANKS;
+  const nextTitle = ladder.filter(r => Number.isFinite(r.min) && r.min > bal)
+    .sort((a, b) => a.min - b.min)[0] || null;
+  return {
+    name, role, balance: bal, title: rankFor(bal, role).title,
+    isBottom: !!me && s[0].name === name, isTop,
+    topName: top ? top.name : name, topBalance,
+    promotionsToZero: toZero,
+    promotionsToTopBalance: toTopBalance,
+    promotionsToTakeTop: toTakeTop,
+    nextPromotion: { points: 1, balanceAfter: bal + 1, titleAfter: rankFor(bal + 1, role).title },
+    nextTitle: nextTitle ? { title: nextTitle.title, balance: nextTitle.min, promotionsNeeded: nextTitle.min - bal } : null,
+  };
+}
+
+function comebackText(card, name) {
+  const c = comeback(card, name);
+  const promo = n => `${n} promotion${n === 1 ? '' : 's'}`;
+  const lines = [];
+  if (c.isTop && c.balance >= 0) {
+    lines.push(`COMEBACK PATH for ${name}: already at the top on ${fmt(c.balance)} (${c.title}). Next earnable promotion: 1 promotion moves ${fmt(c.balance)} \u2192 ${fmt(c.nextPromotion.balanceAfter)} (${c.nextPromotion.titleAfter}) and extends the lead.`);
+  } else {
+    lines.push(`COMEBACK PATH for ${name}: ${promo(c.promotionsToZero)} to zero, ${promo(c.promotionsToTopBalance)} to reach the top balance ${fmt(c.topBalance)} held by ${c.topName}, ${promo(c.promotionsToTakeTop)} to take the top outright.`);
+    lines.push(`Next earnable promotion: 1 promotion moves ${fmt(c.balance)} \u2192 ${fmt(c.nextPromotion.balanceAfter)} (${c.nextPromotion.titleAfter})` +
+      (c.nextTitle ? `; next title ${c.nextTitle.title} at ${fmt(c.nextTitle.balance)} in ${promo(c.nextTitle.promotionsNeeded)}.` : '.'));
+  }
+  lines.push('Comeback work is assigned bottom first: the bottom agent gets the first real chance to impress and earn. Shame is fuel, not a verdict \u2014 the bottom is a starting line with a numbered route up, never a reason to stop working.');
+  return lines.join('\n');
 }
 
 function standingsText(card) {
@@ -197,9 +242,10 @@ function announcement(card, event) {
       : 'The CEO earned this in front of the whole company. Authority grows when the CEO earns.');
   }
   lines.push('', 'STANDINGS, WORST FIRST — EVERYONE SEES EVERYONE:', standingsText(card), '', bottomLine(card));
+  lines.push(comebackText(card, event.agent));
   lines.push(demotion
-    ? `Path back: impress the human.${event.balanceAfter < 0 ? ` ${-event.balanceAfter} promotion${event.balanceAfter === -1 ? '' : 's'} to reach zero, then keep earning.` : ''} Fixing the mistake pays nothing. Average pays nothing.`
-    : 'Privileges grow with balance and vanish on demotion. Keep earning; the table is public and the bottom is always watching.');
+    ? 'The way up is impressing the human with real work, starting with the next earnable promotion above. Comeback work is assigned bottom first, so the climb starts now.'
+    : 'Privileges grow with balance. Keep earning; the table is public, the bottom is climbing, and the top is always earnable.');
   lines.push('============================================================');
   return lines.join('\n');
 }
@@ -215,14 +261,16 @@ function toMarkdown(card) {
     'Points are money. Reward = promotion + raise. Penalty = demotion + pay cut.',
     'Every promotion and demotion is announced in front of the whole company.',
     'The main agent is the CEO and can be promoted and demoted too. Nobody is exempt.',
-    'Standings are worst-first: the bottom is public shame until it is earned away.', '',
+    'Standings are worst-first: the bottom is public shame, never demotivation. Every agent has a numbered comeback path, and comeback work is assigned bottom first.', '',
     '## Rules', '',
     ...RULES.split('\n').map(r => `- ${r}`), '',
     '## Standings, worst first', '',
     '| # | Agent | Title | Balance | Demotions (pay cuts) | Promotions (raises) |',
     '|---|---|---|---|---|---|',
     ...rows, '',
-    `> ${bottomLine(card)}`, '',
+    `> ${bottomLine(card).replace(/\n/g, ' ')}`, '',
+    '## Comeback paths, worst first', '',
+    ...standings(card).map(x => `- ${comebackText(card, x.name).replace(/\n/g, ' ')}`), '',
     '## Rank ladder', '',
     '| Balance | Title | What it means |',
     '|---|---|---|',
@@ -249,13 +297,14 @@ function brief(card, agent) {
     if (bal < 0) {
       out += ` You are in DEBT of ${-bal} credit${bal === -1 ? '' : 's'} and the whole company knows it. ` +
         'Stricter criteria apply, discretion reduced, approval authority revoked, your claims re-audited. ' +
-        `Earn ${-bal} promotion${bal === -1 ? '' : 's'} by impressing the human just to reach zero, and zero is not impressive. ` +
-        'Fixing your mistakes pays nothing. Average pays nothing. Acknowledge your title, balance, and debt in your report, with shame, then earn.';
+        `Earn ${-bal} promotion${bal === -1 ? '' : 's'} by impressing the human to reach zero, then keep climbing to the top. ` +
+        'Shame is fuel, not demotivation: you are first in line for comeback work. Acknowledge your title, balance, debt, and comeback path in your report, then climb.';
     } else if (bal === 0) {
-      out += ' Clean but unproven. Zero is not impressive and nobody remembers zero. Impress the human to bank a promotion, or watch demoted agents earn past you. Acknowledge your standing in your report.';
+      out += ' Clean and ready to climb: zero is the launchpad, and the first promotion is one impressive result away. Acknowledge your standing and comeback path in your report.';
     } else {
       out += ' You are earning. Privileges hold only while the balance holds; one demotion announcement can take them in front of everyone. Acknowledge your standing in your report and keep earning.';
     }
+    out += '\n' + comebackText(card, agent);
     if (role === 'ceo') out += ' As CEO you relay these standings in every brief, announce every promotion and demotion publicly, and take your own demotions without hiding them.';
   }
   return out;
@@ -274,6 +323,6 @@ module.exports = {
   JSON_FILE, MD_FILE, VERSION, RULES, RANKS, CEO_TITLES,
   emptyScorecard, load, save, ensureAgent, setCeo,
   addPenalty, addReward, net, balance, rankFor,
-  standings, standingsText, bottomLine, announcement,
+  standings, standingsText, bottomLine, comeback, comebackText, announcement,
   toMarkdown, brief, history,
 };

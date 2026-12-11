@@ -12,6 +12,8 @@ First release.
 
 ## 0.2.0 — the harsh edition
 
+- Shame, never demotivation: every announcement/brief carries a numbered comeback path (exact promotions to zero and to the top, next earnable promotion), comeback work assigned bottom first, hopeless language removed. Library: `comeback`, `comebackText`.
+
 - Points are money: salary credits, balance, and public debt. Reward = promotion + raise; penalty = demotion + pay cut.
 - Rank ladder Partner → Termination Review; CEO ladder CEO → Acting CEO, Termination Review. Main agent is the CEO and is demotable like everyone.
 - Company announcements printed on every penalty/reward: reason, salary docked/raise banked, balance and title before → after, worst-first standings, bottom-of-company shame line, path back.

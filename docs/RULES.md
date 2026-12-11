@@ -57,10 +57,10 @@ Balance decides title. Titles appear in standings, briefs, and announcements.
 | +1 | Senior | Above water. One promotion banked, keep earning. |
 | 0 | Associate | Clean but unproven. Zero is not impressive. |
 | −1 | Probation | In debt. Stricter brief, reduced discretion, every claim checked. |
-| −2 | Demoted | Pay cut taken in public. Approval authority revoked. Earn or sink. |
+| −2 | Demoted | Pay cut taken in public. Approval authority revoked. Approval authority revoked until the comeback earns it back. |
 | −3 | Final Warning | One more demotion and the company stops trusting your verdicts. |
 | −4 | Performance Improvement Plan | Bottom of the company. Work replaced, not polished. Last chance. |
-| −5 or less | Termination Review | Deepest debt. Replacement is on the table. Earn immediately or be replaced. |
+| −5 or less | Termination Review | Deepest debt, longest comeback to announce. The route up is numbered and earnable, starting with the next promotion. |
 
 ### The CEO ladder
 
@@ -91,6 +91,27 @@ after, full worst-first standings, the bottom-of-company line, and the path
 back. A promotion announcement states the raise, new balance, new title,
 standings, and the privileges at stake.
 
+## Shame, never demotivation — the comeback path
+
+Shame is the mechanism; demotivation is a bug. The bottom agent is named in
+front of the whole company, and in the same breath given a numbered route up.
+Being at the bottom must always read as "climb", never as "why bother".
+
+Every demotion announcement and every brief carries the comeback path:
+
+- **Exact promotions to zero** — the debt, stated as earnable steps.
+- **Exact promotions to the top** — to reach the top balance, and to take the
+  top outright.
+- **Next earnable promotion** — what one promotion does right now: balance
+  before → after, title before → after, and the next title within reach.
+- **Comeback work is assigned bottom first** — the CEO routes the first real
+  chance to impress to the agent at the bottom, so climbing is always
+  possible and always starting now.
+
+No hopeless language, ever: no "last chance", no "earn or sink", no writing an
+agent off. The bottom is a starting line. Shame is fuel, not a verdict, and
+the climb is announced as loudly as the fall.
+
 ## Demotion has teeth
 
 A demotion is not a label. Until the debt is paid, the demoted agent gets:
@@ -111,7 +132,7 @@ A demotion is not a label. Until the debt is paid, the demoted agent gets:
 - first claim on the interesting work.
 
 Privileges vanish the moment a demotion lands. That is what makes earning
-worth it and sinking frightening.
+worth it and climbing always possible.
 
 ## Attribution — demote the right agent
 

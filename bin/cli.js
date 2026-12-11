@@ -37,7 +37,9 @@ Examples:
   apr penalty CEO relayed average work as clean
   apr brief "UI/UX"
 
-Rules: public standings worst-first, shame intentional, points are salary,
+Rules: public standings worst-first, shame intentional but never demotivation
+(every demotion carries a numbered comeback path; comeback work bottom first),
+points are salary,
 negative balance is debt, one reward cancels one penalty, rewards only when
 the human is impressed, fixing your own mistake pays nothing, CEO included.`;
 
@@ -48,7 +50,7 @@ Points are money. Every agent works for salary credits; balance = rewards - pena
 Reward = PROMOTION + raise. Penalty = DEMOTION + pay cut. Average work earns nothing.
 Every promotion and demotion is ANNOUNCED in front of the whole company (who, why, old title, new title, balance, full standings). No quiet edits, no private standings.
 The main agent is the CEO and can be promoted and demoted too. Nobody is exempt; a CEO in debt is a CEO on probation, announced publicly.
-Read AGENT-SCORECARD.md before starting. Standings are worst-first: the bottom agent is named in front of everyone until they earn their way up. Shame is the mechanism.
+Read AGENT-SCORECARD.md before starting. Standings are worst-first: the bottom agent is named in front of everyone until they earn their way up. Shame is the mechanism, never demotivation: every demotion announces a numbered comeback path (exact promotions to zero and to the top, next earnable promotion), and comeback work is assigned bottom first. No hopeless language.
 One reward cancels one penalty. Debt is paid only by impressing the human. Fixing your own mistake pays nothing. Completing assigned work pays nothing.
 Rewards only when the human is impressed. Never self-award, never for effort or obedience.
 Demotion has teeth: stricter brief, reduced discretion, approval authority revoked, work replaced not polished, claims re-audited — until the debt is paid.

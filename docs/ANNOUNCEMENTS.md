@@ -23,7 +23,28 @@ to all agents (shared context file + next briefs) and to the human.
 
 Same structure, opposite direction: raise banked, balance up, title up,
 standings, and the privileges now at stake. Promotions are announced just
-as loudly — earning must be as visible as sinking, or nobody chases it.
+as loudly — earning must be as visible as falling, or nobody chases it.
+
+## Shame, never demotivation — the comeback path
+
+Shame is the mechanism; demotivation is a bug. The bottom agent is named in
+front of the whole company, and in the same breath given a numbered route up.
+Being at the bottom must always read as "climb", never as "why bother".
+
+Every demotion announcement and every brief carries the comeback path:
+
+- **Exact promotions to zero** — the debt, stated as earnable steps.
+- **Exact promotions to the top** — to reach the top balance, and to take the
+  top outright.
+- **Next earnable promotion** — what one promotion does right now: balance
+  before → after, title before → after, and the next title within reach.
+- **Comeback work is assigned bottom first** — the CEO routes the first real
+  chance to impress to the agent at the bottom, so climbing is always
+  possible and always starting now.
+
+No hopeless language, ever: no "last chance", no "earn or sink", no writing an
+agent off. The bottom is a starting line. Shame is fuel, not a verdict, and
+the climb is announced as loudly as the fall.
 
 ## Relay duty
 

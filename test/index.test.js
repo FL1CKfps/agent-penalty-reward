@@ -131,3 +131,34 @@ test('validation: fractional points rejected', () => {
   assert.throws(() => lib.addPenalty(card, 'Coder', 'bad', undefined, 0), /positive whole number/);
   assert.throws(() => lib.addReward(card, 'Coder', 'good', undefined, 1.5), /positive whole number/);
 });
+
+test('comeback: exact promotions to zero/top, next earnable, bottom first', () => {
+  const card = lib.emptyScorecard('demo');
+  ['UI/UX', 'Audit', 'Coder'].forEach(a => lib.ensureAgent(card, a));
+  lib.addReward(card, 'Coder', 'impressed');
+  lib.addPenalty(card, 'UI/UX', 'average hero', undefined, 4);
+  const c = lib.comeback(card, 'UI/UX');
+  assert.strictEqual(c.promotionsToZero, 4);
+  assert.strictEqual(c.promotionsToTopBalance, 5);
+  assert.strictEqual(c.promotionsToTakeTop, 6);
+  assert.strictEqual(c.isBottom, true);
+  assert.deepStrictEqual(c.nextPromotion, { points: 1, balanceAfter: -3, titleAfter: 'Final Warning' });
+  assert.strictEqual(c.nextTitle.title, 'Final Warning');
+  assert.match(card.lastAnnouncement, /COMEBACK PATH for UI\/UX: 4 promotions to zero, 5 promotions to reach the top balance \+1 held by Coder, 6 promotions to take the top outright/);
+  assert.match(card.lastAnnouncement, /Next earnable promotion: 1 promotion moves -4/);
+  assert.match(card.lastAnnouncement, /Comeback work is assigned bottom first/);
+  assert.match(lib.brief(card, 'UI/UX'), /Shame is fuel, not demotivation/);
+  assert.match(lib.toMarkdown(card), /## Comeback paths, worst first/);
+  const top = lib.comeback(card, 'Coder');
+  assert.strictEqual(top.isTop, true);
+  assert.strictEqual(top.promotionsToTakeTop, 0);
+});
+
+test('comeback: no hopeless language in announcements, briefs, markdown', () => {
+  const card = lib.emptyScorecard('demo');
+  ['UI/UX', 'Audit'].forEach(a => lib.ensureAgent(card, a));
+  lib.addPenalty(card, 'UI/UX', 'average', undefined, 6);
+  const text = [card.lastAnnouncement, lib.brief(card, 'UI/UX'), lib.toMarkdown(card), lib.RULES].join('\n');
+  assert.doesNotMatch(text, /last chance|earn or sink|be replaced|zero is not impressive|nobody remembers/i);
+  assert.match(text, /never demotivation/i);
+});
