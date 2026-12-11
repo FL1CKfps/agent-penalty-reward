@@ -1,0 +1,49 @@
+{
+  "bin": {
+    "agent-penalty-reward": "bin/cli.js",
+    "apr": "bin/cli.js"
+  },
+  "description": "Penalty/reward social system for multi-agent AI work. Public scorecard, shame intentional, rewards cancel penalties. Works with Muse, Claude Code, Antigravity/Gemini, Cursor, and any AGENTS.md tool.",
+  "engines": {
+    "node": ">=18"
+  },
+  "files": [
+    "bin",
+    "src",
+    "templates",
+    "README.md"
+  ],
+  "keywords": [
+    "ai-agents",
+    "multi-agent",
+    "scorecard",
+    "claude-code",
+    "cursor",
+    "antigravity",
+    "gemini",
+    "agents-md"
+  ],
+  "license": "MIT",
+  "main": "src/index.js",
+  "name": "agent-penalty-reward",
+  "scripts": {
+    "test": "node --test test/index.test.js"
+  },
+  "type": "commonjs",
+  "version": "0.1.0",
+  "author": {
+    "name": "Akshat Dubey",
+    "url": "https://github.com/FL1CKfps"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FL1CKfps/agent-penalty-reward.git"
+  },
+  "homepage": "https://github.com/FL1CKfps/agent-penalty-reward#readme",
+  "bugs": {
+    "url": "https://github.com/FL1CKfps/agent-penalty-reward/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
