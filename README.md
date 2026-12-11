@@ -6,15 +6,17 @@
 [![node](https://img.shields.io/node/v/agent-penalty-reward.svg)](https://nodejs.org)
 
 **Points are money. Reward = promotion + raise. Penalty = demotion + pay cut.
-Every promotion and demotion is announced in front of the whole company.
-The main agent is the CEO, and the CEO can be demoted too.**
+Solo: one main agent, own point card, social standing with the Director.
+Multi: main agent is CEO, every verdict announced in front of whole company.**
 
-A penalty/reward social system for multi-agent AI work: a public scorecard
-every agent reads before starting, worst-first standings with the bottom
-named, salary/debt framing, a rank ladder from Partner to Termination
-Review, and company announcements for every verdict. Shame is intentional.
-Agents see who is in debt, who is clean, and who is earning — and work to
-earn their way to the top.
+A penalty/reward social system for AI agent work in both situations.
+**Solo mode** for one main agent: it tracks its own point card, title, debt,
+and standing with the Director — shame with nobody to hide behind.
+**Multi mode** for agent teams: public scorecard every agent reads before
+starting, worst-first standings with the bottom named, CEO included.
+Salary/debt framing, rank ladders, announcements for every verdict.
+Shame is intentional, never demotivation: every demotion carries a numbered
+comeback path. Full mode guide: [docs/MODES.md](docs/MODES.md).
 
 Works with **Muse, Claude Code, Antigravity / Gemini, Cursor**, and any
 tool that reads `AGENTS.md`. Zero dependencies, Node >= 18.
@@ -31,7 +33,16 @@ npx agent-penalty-reward --help
 
 ```bash
 cd your-project
-apr init --all my-project Research UI/UX Audit Coder CEO
+# SOLO — just you and one main agent (agent name optional after this):
+apr init --mode solo --all my-project Eight
+apr verdict displeased average work, relayed as clean
+apr verdict displeased --agent Research average pattern  # new agent: solo -> multi
+apr verdict impressed amazing recovery, components impressed me
+apr brief        # own title, balance, debt, comeback path
+
+# MULTI — main agent is CEO tracking the company:
+apr init --mode multi --all my-project Research UI/UX Audit Coder CEO
+# auto also works: apr init --mode auto my-project Eight   (1 agent = solo)
 # ONE COMMAND: scorecard + Muse + Claude Code hooks + Antigravity/Gemini
 # + Cursor hooks + AGENTS.md + GitHub Action PR scorecard comment.
 
@@ -40,7 +51,7 @@ apr verdict displeased "UI/UX,Research" approved average hero, reused settled pa
 apr verdict impressed "Coder C" founder/review and services components impressed me
 apr verdict displeased CEO relayed average work as clean
 apr verdict impressed Research --dry-run found the component  # CEO suggests only
-apr demo   # full demo story, no files touched
+apr demo --mode auto   # solo + multi demo stories, no files touched
 
 apr standings                  # public scorecard, worst first, bottom named
 apr brief "UI/UX"              # paste into that agent's next brief
@@ -52,10 +63,13 @@ State lives in your repo: `.agent-scorecard.json` (source of truth) +
 Standings persist across sessions, tools, and agent restarts. Debt does not
 expire.
 
-## Automation (v0.3.0)
+## Modes + automation (v0.4.0)
 
-- **Verdict, not bookkeeping:** `apr verdict impressed|displeased <agent[,agent]> <reason>`
-  CEO auto-allocates (base 1, strong 2, exceptional/multiple pieces up to 3,
+- **Two modes:** `apr init --mode solo|multi|auto`, `apr mode` to show/switch.
+  Solo agent optional in verdict/brief; adding a second agent auto-switches
+  solo to multi, history preserved. Existing cards migrate to multi.
+- **Verdict, not bookkeeping:** `apr verdict impressed|displeased [agent[,agent]] <reason>`
+  Points auto-allocated (base 1, strong 2, exceptional/multiple pieces up to 3,
   fixing own mistake 0), prints reasoning, announces company-wide.
   `--dry-run` suggest only, `--points N` CEO override.
 - **One-command install:** `apr init --all` / `apr install all`, idempotent.
@@ -301,6 +315,8 @@ Title: Demoted → Probation.
 
 | Command | What it does |
 |---|---|
+| `apr init --mode solo\|multi\|auto [project] [agent...]` | Solo point card / multi company / auto-detect; existing card switches mode |
+| `apr mode [solo\|multi\|auto] [agent]` | Show or switch mode, balances/history preserved |
 | `apr init [project] [agent...]` | Create scorecard with named agents (default roster includes CEO) |
 | `apr standings` | Public scorecard markdown, worst first, bottom named |
 | `apr penalty <agent> [points] <reason...>` | **Demote**: dock salary, print company announcement |
@@ -331,6 +347,7 @@ Full per-tool templates live in [`templates/`](./templates).
 ## Documentation
 
 - [Rules](./docs/RULES.md) — the full rulebook, teeth, privileges, discipline.
+- [Modes](./docs/MODES.md) — solo vs multi workflows, switching, ladders.
 - [Ranks and salary](./docs/RANKS-AND-SALARY.md) — ladder, CEO titles, debt maths.
 - [Announcements](./docs/ANNOUNCEMENTS.md) — announcement anatomy and relay duty.
 - [Attribution](./docs/ATTRIBUTION.md) — who gets demoted for what, worked cases.
@@ -356,7 +373,7 @@ API: `emptyScorecard`, `load`, `save`, `ensureAgent`, `setCeo`,
 `addPenalty`, `addReward`, `net`/`balance`, `rankFor`, `standings`,
 `standingsText`, `bottomLine`, `comeback`, `comebackText`, `announcement`,
 `toMarkdown`, `brief`,
-`history`, `setDirector`, `directorName`, plus `RULES`, `RANKS`, `CEO_TITLES`, `VERSION`.
+`history`, `setDirector`, `directorName`, `modeOf`, `setMode`, `detectMode`, `mainAgentName`, `rulesFor`, plus `RULES`, `SOLO_RULES`, `RANKS`, `CEO_TITLES`, `SOLO_TITLES`, `MODES`, `VERSION`. Solo: `emptyScorecard('proj','Akshat',{mode:'solo',agent:'Eight'})`, then `applyVerdict(card,'displeased',null,'average work')`.
 
 ## Migration from 0.1.0
 

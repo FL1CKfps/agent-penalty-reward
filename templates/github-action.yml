@@ -20,7 +20,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: npx --yes agent-penalty-reward@0.3.0 pr-comment
+        run: npx --yes agent-penalty-reward@0.4.0 pr-comment
 
 ## Friction removed: Director verdict, CEO bookkeeping, automation
 

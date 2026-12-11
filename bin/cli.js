@@ -18,15 +18,22 @@ function needCard() {
 const HELP = `agent-penalty-reward (apr) v${pkg.version}
 Points are money. Reward = promotion + raise. Penalty = demotion + pay cut.
 Every promotion and demotion is announced in front of the whole company.
-The Director is above the CEO, never promoted/demoted; sole goal: impress the Director.
-The main agent is the CEO, allocates points by attribution, and can be demoted too.
+Two modes, same Director verdict:
+  SOLO: one main agent tracks its own point card, title, debt, social standing.
+  MULTI: main agent is CEO, tracks all agents, announcements in front of whole company.
+Director is above both, never promoted/demoted; sole goal: impress the Director.
 
 Usage:
-  apr init --all [project] [agent...]    ONE COMMAND: scorecard + every tool + hooks + GitHub Action
-  apr init [project] [agent...]          create .agent-scorecard.json + AGENT-SCORECARD.md
-  apr verdict impressed|displeased <agent[,agent...]> <what impressed/displeased Director...>
-                                         Director only says impressed/not; CEO allocates + maintains points
-                                         flags: --dry-run (suggest only)  --points N (CEO override)
+  apr init --all [--mode solo|multi|auto] [project] [agent...]
+                                         ONE COMMAND: scorecard + every tool + hooks + GitHub Action
+  apr init [--mode solo|multi|auto] [--agent Name] [--director Name] [project] [agent...]
+                                         solo = one main-agent point card; multi = CEO + company;
+                                         auto = 0-1 agent solo, 2+ agents multi. Existing card: switches mode.
+  apr mode [solo|multi|auto] [agent]     show or switch mode (balances/history preserved)
+  apr verdict impressed|displeased [agent[,agent...]] <what impressed/displeased Director...>
+                                         Director only says impressed/not; points maintained for you.
+                                         Solo: agent optional. Multi: CEO allocates by attribution.
+                                         flags: --dry-run (suggest only)  --points N (override)  --agent Name (explicit; new agent switches solo to multi)
   apr standings                          public scorecard, worst first, bottom named
   apr penalty <agent> [points] <reason...>  DEMOTE: pay cut + company announcement
   apr reward  <agent> [points] <reason...>  PROMOTE: raise + company announcement
@@ -35,11 +42,14 @@ Usage:
   apr director <name>                    name the Director (above CEO; never promoted/demoted)
   apr ceo <name>                         name the CEO (main agent; demotable like everyone)
   apr install <tool>                     all | muse | claude-code | antigravity | gemini | cursor | generic | github
-  apr demo                               print a full demo story (no files touched)
+  apr demo [--mode solo|multi|auto]      print demo story (auto = both modes; no files touched)
   apr pr-comment [--print]               post/update PR scorecard comment (CI; --print = body only)
   apr --help | --version
 
 Examples:
+  apr init --mode solo --all my-project Eight
+  apr verdict displeased average work, not impressive
+  apr init --mode auto my-project Eight          # solo; adding Research switches to multi
   apr init --all my-project Research UI/UX Audit Coder CEO
   apr verdict impressed "Coder C" founder/review and services components impressed me
   apr verdict displeased "UI/UX,Research" approved average hero
@@ -47,17 +57,17 @@ Examples:
   apr penalty "UI/UX" 2 approved average hero, not Apple-level feel
   apr reward Research found the component that impressed
   apr penalty CEO relayed average work as clean
-  apr brief "UI/UX"
+  apr brief "UI/UX"   # solo: apr brief needs no agent
 
-Rules: public standings worst-first, shame intentional but never demotivation
-(every demotion carries a numbered comeback path; comeback work bottom first),
-points are salary,
-negative balance is debt, one reward cancels one penalty, rewards only when
-the Director is impressed, fixing your own mistake pays nothing, CEO included.`;
+Rules: shame intentional but never demotivation (numbered comeback path;
+multi comeback work bottom first), points are salary, negative balance is debt,
+one reward cancels one penalty, rewards only when Director is impressed,
+fixing your own mistake pays nothing. Solo main agent and multi CEO included.`;
 
 const SNIPPET = `
 ## Agent penalty/reward — promotions, demotions, and salary
 
+MODES: read AGENT-SCORECARD.md mode first. SOLO = one main agent, own point card/title/debt/social standing with the Director, no company table. MULTI = main agent is CEO tracking all agents, standings worst-first in front of whole company. Adding a second agent switches solo to multi automatically, preserving balances/history. Workflow is identical otherwise: Director says impressed/displeased and what; points are maintained from the verdict.
 Points are money. Every agent works for salary credits; balance = rewards - penalties; negative balance is DEBT.
 Reward = PROMOTION + raise. Penalty = DEMOTION + pay cut. Average work earns nothing.
 Every promotion and demotion is ANNOUNCED in front of the whole company (who, why, old title, new title, balance, full standings). No quiet edits, no private standings.
@@ -68,8 +78,8 @@ Rewards only when the Director is impressed. Never self-award, never for effort 
 Demotion has teeth: stricter brief, reduced discretion, approval authority revoked, work replaced not polished, claims re-audited — until the debt is paid.
 Promotion has privileges: wider discretion, trusted verdicts, house-pattern status, lighter re-audit — lost on demotion.
 Attribution by actual responsibility: who proposed / approved / built / relayed. Faithful execution of a bad plan is not the builder's demotion. Scope check first.
-Include standings in every agent brief (\`npx agent-penalty-reward brief <agent>\`); every agent acknowledges title, balance, and debt in its log note/report.
-Director only says impressed/displeased and what; CEO maintains points: \`npx agent-penalty-reward verdict impressed|displeased <agent[,agent]> <reason>\` (CEO auto-allocates; --dry-run suggests, --points N overrides). Relay the company announcement to all agents. Hooks auto-brief standings where installed; GitHub Action posts the PR scorecard comment.
+Include standings in every brief (multi: \`npx agent-penalty-reward brief <agent>\`; solo: \`npx agent-penalty-reward brief\`); every agent acknowledges title, balance, and debt in its log note/report. Solo main agent states social standing in every report.
+Director only says impressed/displeased and what; points maintained from verdict: multi \`npx agent-penalty-reward verdict impressed|displeased <agent[,agent]> <reason>\`, solo agent optional \`npx agent-penalty-reward verdict displeased <reason>\` (--dry-run suggests, --points N overrides). Relay announcement to all agents in multi; state it plainly to Director in solo. Hooks auto-brief standings where installed; GitHub Action posts the PR scorecard comment.
 `;
 
 const INSTALLERS = {
@@ -142,6 +152,27 @@ function appendFile(file, content) {
   fs.appendFileSync(file, content); console.log('updated', path.relative(dir, file));
 }
 
+function parseFlags(args, valueFlags) {
+  const flags = {}; const clean = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    const eq = a.match(/^--([a-z-]+)=(.*)$/);
+    if (eq && valueFlags.includes(eq[1])) { flags[eq[1]] = eq[2]; continue; }
+    if (a.startsWith('--') && valueFlags.includes(a.slice(2))) { flags[a.slice(2)] = args[++i]; continue; }
+    if (a === '--all') { flags.all = true; continue; }
+    if (a === '--dry-run') { flags.dryRun = true; continue; }
+    clean.push(a);
+  }
+  return { flags, clean };
+}
+function isKnownAgent(card, token) {
+  if (!token) return false;
+  return token.split(',').every(n => card.agents[n.trim()] || /^(ceo|main agent)$/i.test(n.trim()));
+}
+function resolveAgentToken(card, token) {
+  if (/^(ceo|main agent)$/i.test(token.trim())) return lib.mainAgentName(card);
+  return token.split(',').map(n => /^(ceo|main agent)$/i.test(n.trim()) ? lib.mainAgentName(card) : n.trim()).join(',');
+}
 function parseEntry(args) {
   const [agent, ...rest] = args;
   let points = 1;
@@ -166,35 +197,57 @@ switch (cmd) {
     break;
   }
   case 'init': {
-    const all = args.includes('--all');
-    const clean = args.filter(a => a !== '--all');
+    const { flags, clean } = parseFlags(args, ['mode','agent','director']);
+    const all = !!flags.all;
+    const requestedMode = flags.mode ? lib.normalizeMode(flags.mode) : null;
     let card = lib.load(dir);
-    if (card && !all) { console.error('Scorecard already exists here. Use apr init --all to add every tool/hooks/GitHub Action.'); process.exit(1); }
+    if (card && !all && !requestedMode && !flags.agent && !flags.director) { console.error('Scorecard already exists here. Use apr init --all to add tools, or apr mode solo|multi|auto to switch mode.'); process.exit(1); }
     if (!card) {
       const [project, ...agents] = clean;
-      card = lib.emptyScorecard(project);
-      (agents.length ? agents : DEFAULT_AGENTS).forEach(a => lib.ensureAgent(card, a));
+      let mode = requestedMode || 'multi';
+      if (mode === 'auto') mode = lib.detectMode(flags.agent ? [flags.agent, ...agents] : agents);
+      const roster = agents.length ? agents : (mode === 'solo' ? [flags.agent || 'Main Agent'] : DEFAULT_AGENTS);
+      card = lib.emptyScorecard(project, flags.director, { mode, agents: roster, agent: flags.agent || roster[0] });
+      lib.save(dir, card);
+    } else {
+      if (flags.director) lib.setDirector(card, flags.director);
+      if (requestedMode) lib.setMode(card, requestedMode, flags.agent || clean[1] || clean[0]);
+      else if (flags.agent) lib.setMode(card, lib.modeOf(card), flags.agent);
       lib.save(dir, card);
     }
     if (all) INSTALLERS.all();
     console.log(lib.toMarkdown(card));
+    console.log(`Mode: ${lib.modeOf(card)}${lib.modeOf(card) === 'solo' ? ` — main agent ${lib.mainAgentName(card)}, own point card` : ' — CEO tracks all agents'}.`);
     if (all) console.log('One-command install complete: scorecard + Muse + Claude Code (+hooks) + Antigravity/Gemini + Cursor (+hooks) + AGENTS.md + GitHub Action PR scorecard.');
     break;
   }
-  case 'verdict': {
-    const dryRun = args.includes('--dry-run');
-    let points; const clean=[];
-    for (let i=0;i<args.length;i++) {
-      if (args[i]==='--dry-run') continue;
-      if (args[i]==='--points') { points = Number(args[++i]); continue; }
-      clean.push(args[i]);
-    }
-    const [verdict, agent, ...reasonParts] = clean;
-    if (!verdict || !agent || !reasonParts.length) { console.error('Usage: apr verdict impressed|displeased <agent[,agent...]> <what impressed/displeased the Director...> [--dry-run] [--points N]'); process.exit(1); }
+  case 'mode': {
     const card = needCard();
+    if (!args[0]) { console.log(`Mode: ${lib.modeOf(card)}${lib.modeOf(card) === 'solo' ? ` — main agent ${lib.mainAgentName(card)}` : ` — CEO ${lib.mainAgentName(card)} tracks ${Object.keys(card.agents).length} agents`}`); console.log(lib.brief(card)); break; }
+    lib.setMode(card, args[0], args.slice(1).join(' ') || undefined);
+    lib.save(dir, card);
+    console.log(`Mode switched: ${lib.modeOf(card)}. Balances and history preserved.`);
+    console.log(lib.brief(card));
+    break;
+  }
+  case 'verdict': {
+    const { flags, clean } = parseFlags(args, ['points','agent']);
+    const dryRun = !!flags.dryRun;
+    const points = flags.points === undefined ? undefined : Number(flags.points);
+    const [verdict, ...rest] = clean;
+    const card = needCard();
+    let agent, reasonParts;
+    if (flags.agent) {
+      agent = resolveAgentToken(card, flags.agent); reasonParts = rest;
+    } else if (lib.modeOf(card) === 'solo' && rest.length && !isKnownAgent(card, rest[0]) && !rest[0].includes(',')) {
+      agent = lib.mainAgentName(card); reasonParts = rest;
+    } else {
+      agent = rest[0] ? resolveAgentToken(card, rest[0]) : undefined; reasonParts = rest.slice(1);
+    }
+    if (!verdict || !reasonParts.length || (lib.modeOf(card) === 'multi' && !agent)) { console.error('Usage: apr verdict impressed|displeased [agent[,agent...]] <what impressed/displeased the Director...> [--dry-run] [--points N]  (agent optional in solo mode)'); process.exit(1); }
     const result = lib.applyVerdict(card, verdict, agent, reasonParts.join(' '), { dryRun, points });
     if (dryRun) {
-      console.log('CEO SUGGESTED ALLOCATION (dry run, nothing recorded):');
+      console.log(`${lib.modeOf(card) === 'solo' ? 'SOLO' : 'CEO'} SUGGESTED ALLOCATION (dry run, nothing recorded):`);
       result.allocations.forEach(a=>console.log('- '+a.explanation));
     } else {
       lib.save(dir, card);
@@ -203,13 +256,27 @@ switch (cmd) {
     break;
   }
   case 'demo': {
-    const card = lib.emptyScorecard('demo-company','Director');
-    ['Research','UI/UX','Audit','Coder C','CEO'].forEach(a=>lib.ensureAgent(card,a));
-    console.log('DEMO STORY — no files touched. Director only says impressed/displeased; CEO maintains points.\n');
-    console.log(lib.applyVerdict(card,'displeased','UI/UX,Research','approved average hero, reused settled patterns').announcements.join('\n\n'));
-    console.log('\n'+lib.applyVerdict(card,'impressed','Coder C','founder/review and services components impressed me').announcements.join('\n\n'));
-    console.log('\n'+lib.applyVerdict(card,'displeased','CEO','relayed average work as clean').announcements.join('\n\n'));
-    console.log('\n'+lib.brief(card,'UI/UX'));
+    const { flags } = parseFlags(args, ['mode']);
+    const demoMode = flags.mode ? lib.normalizeMode(flags.mode) : 'multi';
+    const runSolo = () => {
+      const card = lib.emptyScorecard('demo-solo','Director',{mode:'solo',agent:'Eight'});
+      console.log('DEMO STORY — SOLO MODE, no files touched. Director only says impressed/displeased; main agent maintains own point card.\n');
+      console.log(lib.applyVerdict(card,'displeased',null,'average work, relayed as clean').announcements.join('\n\n'));
+      console.log('\n'+lib.applyVerdict(card,'impressed',null,'amazing recovery, components impressed me').announcements.join('\n\n'));
+      console.log('\n'+lib.brief(card));
+    };
+    const runMulti = () => {
+      const card = lib.emptyScorecard('demo-company','Director');
+      ['Research','UI/UX','Audit','Coder C','CEO'].forEach(a=>lib.ensureAgent(card,a));
+      console.log('DEMO STORY — MULTI MODE, no files touched. Director only says impressed/displeased; CEO maintains points.\n');
+      console.log(lib.applyVerdict(card,'displeased','UI/UX,Research','approved average hero, reused settled patterns').announcements.join('\n\n'));
+      console.log('\n'+lib.applyVerdict(card,'impressed','Coder C','founder/review and services components impressed me').announcements.join('\n\n'));
+      console.log('\n'+lib.applyVerdict(card,'displeased','CEO','relayed average work as clean').announcements.join('\n\n'));
+      console.log('\n'+lib.brief(card,'UI/UX'));
+    };
+    if (demoMode === 'solo') runSolo();
+    else if (demoMode === 'auto') { runSolo(); console.log('\n'); runMulti(); }
+    else runMulti();
     break;
   }
   case 'pr-comment': {
@@ -238,9 +305,17 @@ switch (cmd) {
   case 'standings': console.log(lib.toMarkdown(needCard())); break;
   case 'penalty':
   case 'reward': {
-    const { agent, points, reason } = parseEntry(args);
-    if (!agent || !reason) { console.error(`Usage: apr ${cmd} <agent> [points] <reason...>`); process.exit(1); }
     const card = needCard();
+    const pf = parseFlags(args, ['agent']);
+    let { agent, points, reason } = parseEntry(pf.clean);
+    if (pf.flags.agent) { agent = resolveAgentToken(card, pf.flags.agent); const e = parseEntry([agent, ...pf.clean]); points = e.points; reason = e.reason; }
+    if (lib.modeOf(card) === 'solo' && agent && !isKnownAgent(card, agent)) {
+      const soloArgs = pf.clean;
+      agent = lib.mainAgentName(card);
+      points = /^\d+$/.test(soloArgs[0]) && soloArgs.length > 1 ? parseInt(soloArgs[0], 10) : 1;
+      reason = (/^\d+$/.test(soloArgs[0]) && soloArgs.length > 1 ? soloArgs.slice(1) : soloArgs).join(' ');
+    } else if (agent) agent = resolveAgentToken(card, agent);
+    if (!agent || !reason) { console.error(`Usage: apr ${cmd} [agent] [points] <reason...>  (agent optional in solo mode)`); process.exit(1); }
     (cmd === 'penalty' ? lib.addPenalty : lib.addReward)(card, agent, reason, undefined, points);
     lib.save(dir, card);
     console.log(card.lastAnnouncement);
@@ -261,19 +336,26 @@ switch (cmd) {
     const card = needCard();
     lib.setCeo(card, args.join(' '));
     lib.save(dir, card);
-    console.log(`CEO named: ${args.join(' ')}. The CEO is on the table and demotable like everyone else.`);
+    console.log(lib.modeOf(card) === 'solo' ? `Main agent named: ${args.join(' ')}. Solo point card updated.` : `CEO named: ${args.join(' ')}. The CEO is on the table and demotable like everyone else.`);
     console.log(lib.brief(card, args.join(' ')));
     break;
   }
   case 'install': {
-    const tool = (args[0] || 'generic').toLowerCase();
+    const { flags, clean } = parseFlags(args, ['mode','agent','director']);
+    const tool = (clean[0] || 'generic').toLowerCase();
     if (!INSTALLERS[tool]) { console.error('Tools: all, muse, claude-code, antigravity, gemini, cursor, generic, github'); process.exit(1); }
     INSTALLERS[tool]();
-    if (!lib.load(dir)) {
-      const card = lib.emptyScorecard(path.basename(dir));
-      DEFAULT_AGENTS.forEach(a => lib.ensureAgent(card, a));
+    let card = lib.load(dir);
+    if (!card) {
+      let mode = flags.mode ? lib.normalizeMode(flags.mode) : 'auto';
+      if (mode === 'auto') mode = 'solo';
+      card = lib.emptyScorecard(path.basename(dir), flags.director, { mode, agents: mode === 'solo' ? [flags.agent || 'Main Agent'] : DEFAULT_AGENTS, agent: flags.agent });
       lib.save(dir, card);
-      console.log('initialised scorecard');
+      console.log(`initialised scorecard (${mode} mode)`);
+    } else if (flags.mode || flags.agent || flags.director) {
+      if (flags.director) lib.setDirector(card, flags.director);
+      if (flags.mode) lib.setMode(card, flags.mode, flags.agent);
+      lib.save(dir, card);
     }
     break;
   }

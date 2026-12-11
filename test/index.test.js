@@ -236,3 +236,95 @@ test('cli: init --all one command, verdict, demo, pr-comment print, idempotent h
   assert.match(runCli(['pr-comment','--print'],dir),/Agent scorecard/);
   assert.strictEqual(lib.load(dir).agents['Coder C'].rewards[0].points,2);
 });
+
+test('solo: point card, social standing, verdict without agent, brief/markdown', () => {
+  const card = lib.emptyScorecard('demo','Akshat',{mode:'solo',agent:'Eight'});
+  assert.strictEqual(lib.modeOf(card),'solo');
+  assert.strictEqual(lib.mainAgentName(card),'Eight');
+  assert.strictEqual(lib.standings(card)[0].title,'Main Agent');
+  let r = lib.applyVerdict(card,'displeased',null,'average work, relayed as clean');
+  assert.strictEqual(r.allocations[0].agent,'Eight');
+  assert.match(r.announcements[0],/SOLO DEMOTION/);
+  assert.match(r.announcements[0],/Social standing: Main Agent → Main Agent on Probation/);
+  assert.match(r.announcements[0],/No company table to hide in/);
+  assert.match(lib.brief(card),/SOLO POINT CARD/);
+  assert.match(lib.brief(card),/DEBT of 1/);
+  assert.match(lib.brief(card),/COMEBACK PATH for Eight: 1 promotion to zero/);
+  assert.match(lib.toMarkdown(card),/Mode: solo/);
+  assert.match(lib.toMarkdown(card),/Trusted Right Hand/);
+  assert.match(lib.bottomLine(card),/SOCIAL STANDING: Eight \(Main Agent on Probation\)/);
+  assert.strictEqual(lib.comeback(card,'Eight').promotionsToZero,1);
+  assert.strictEqual(lib.rankFor(3,'solo').title,'Trusted Right Hand');
+  assert.strictEqual(lib.rankFor(-4,'solo').title,'Main Agent, Termination Review');
+  r = lib.applyVerdict(card,'impressed',null,'amazing recovery, components impressed me');
+  assert.strictEqual(lib.net(card.agents.Eight),1);
+  assert.match(r.announcements[0],/SOLO PROMOTION/);
+  assert.match(lib.prCommentBody(card),/Mode: \*\*solo\*\*/);
+  assert.match(lib.history(card)[0],/\[solo; balance -1, Main Agent on Probation\]/);
+  assert.throws(()=>lib.addReward(card,'Akshat','great'),/Director/);
+});
+
+test('modes: auto detect, switching preserves, second agent auto-switches solo to multi', () => {
+  assert.strictEqual(lib.detectMode([]),'solo');
+  assert.strictEqual(lib.detectMode(['Eight']),'solo');
+  assert.strictEqual(lib.detectMode(['Eight','Research']),'multi');
+  assert.strictEqual(lib.modeOf(lib.emptyScorecard('x','D',{mode:'auto'})),'solo');
+  assert.strictEqual(lib.modeOf(lib.emptyScorecard('x','D',{mode:'auto',agents:['A','B']})),'multi');
+  const card = lib.emptyScorecard('demo','Akshat',{mode:'solo',agent:'Eight'});
+  lib.applyVerdict(card,'displeased',null,'average work');
+  lib.ensureAgent(card,'Research');
+  assert.strictEqual(lib.modeOf(card),'multi');
+  assert.strictEqual(card.agents.Eight.role,'ceo');
+  assert.strictEqual(lib.net(card.agents.Eight),-1);
+  assert.strictEqual(lib.standings(card).length,2);
+  lib.addReward(card,'Research','found it',undefined,2);
+  lib.setMode(card,'solo','Eight');
+  assert.strictEqual(lib.standings(card).length,1);
+  assert.strictEqual(lib.net(card.agents.Research),2); // dormant preserved
+  lib.setMode(card,'multi');
+  assert.strictEqual(lib.standings(card).length,2);
+  assert.strictEqual(lib.standings(card).at(-1).name,'Research');
+  lib.setMode(card,'auto');
+  assert.strictEqual(lib.modeOf(card),'multi');
+  assert.throws(()=>lib.setMode(card,'bogus'),/solo, multi, or auto/);
+});
+
+test('modes: migration existing defaults multi, solo save/load', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apr-'));
+  const old = lib.emptyScorecard('old'); delete old.mode; delete old.mainAgent;
+  lib.ensureAgent(old,'Research');
+  fs.writeFileSync(path.join(dir,'.agent-scorecard.json'),JSON.stringify(old));
+  const migrated = lib.load(dir);
+  assert.strictEqual(lib.modeOf(migrated),'multi');
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'apr-'));
+  const solo = lib.emptyScorecard('solo','Akshat',{mode:'solo',agent:'Eight'});
+  lib.applyVerdict(solo,'displeased',null,'average work');
+  lib.save(dir2,solo);
+  const loaded = lib.load(dir2);
+  assert.strictEqual(lib.modeOf(loaded),'solo');
+  assert.strictEqual(loaded.agents.Eight.role,'solo');
+  assert.match(fs.readFileSync(path.join(dir2,'AGENT-SCORECARD.md'),'utf8'),/Solo agent point card/);
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(dir2,'.agent-scorecard.json'),'utf8')).lastVerdict,undefined);
+});
+
+test('cli: solo init/verdict/brief/mode switch, auto, demo modes', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apr-'));
+  assert.match(runCli(['init','--mode','solo','--all','demo','Eight'],dir),/Mode: solo/);
+  assert.match(runCli(['verdict','displeased','average','work'],dir),/SOLO DEMOTION/);
+  assert.match(runCli(['brief'],dir),/Main Agent on Probation/);
+  assert.match(runCli(['penalty','2','very','bad','answer'],dir),/Demoted Main Agent|Final Warning/);
+  assert.match(runCli(['mode'],dir),/Mode: solo/);
+  assert.match(runCli(['verdict','displeased','--agent','Research','average','pattern'],dir),/DEMOTION/);
+  assert.strictEqual(lib.modeOf(lib.load(dir)),'multi'); // second agent auto-switch
+  assert.match(runCli(['mode','solo','Eight'],dir),/Mode switched: solo/);
+  assert.match(runCli(['standings'],dir),/Solo agent point card/);
+  assert.match(runCli(['demo','--mode','solo'],dir),/DEMO STORY — SOLO/);
+  assert.match(runCli(['demo','--mode','auto'],dir),/SOLO MODE[\s\S]*MULTI MODE/);
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'apr-'));
+  assert.match(runCli(['init','--mode','auto','demo','Eight'],dir2),/Mode: solo/);
+  const dir3 = fs.mkdtempSync(path.join(os.tmpdir(), 'apr-'));
+  assert.match(runCli(['init','--mode=auto','demo','Research','Coder'],dir3),/Mode: multi/);
+  const dir4 = fs.mkdtempSync(path.join(os.tmpdir(), 'apr-'));
+  runCli(['install','generic'],dir4);
+  assert.strictEqual(lib.modeOf(lib.load(dir4)),'solo');
+});

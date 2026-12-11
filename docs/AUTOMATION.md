@@ -1,6 +1,6 @@
-# Automation — friction removed (v0.3.0)
+# Automation — friction removed (v0.4.0)
 
-Director only says **impressed** or **displeased** and what. CEO maintains points.
+Director only says **impressed** or **displeased** and what. Solo main agent maintains own point card; multi CEO maintains company points.
 Nobody manually does +1 / -1 bookkeeping unless CEO overrides.
 
 ## One command installs everything
@@ -60,3 +60,27 @@ apr demo   # in-memory, no files touched
 ```
 
 Prints demotions, a 2-credit promotion, CEO demotion, bottom comeback brief.
+
+## Modes — solo and multi (read AGENT-SCORECARD.md mode first)
+
+**Solo mode** (one main agent): own point card, title, debt, and social
+standing with the Director. No company table, nobody to hide behind.
+Director says impressed/displeased and what; main agent bookkeeps honestly:
+`apr verdict displeased <reason>` (agent optional), `apr brief` (no agent).
+State title/balance/debt in every report while in debt. Ladder: Trusted
+Right Hand (+3) → Main Agent, Good Standing (+1) → Main Agent (0) → Main
+Agent on Probation (-1) → Demoted Main Agent (-2) → Final Warning (-3) →
+Termination Review (-4 or less). Demotion teeth: stricter self-checks,
+reduced discretion, evidence before claims.
+
+**Multi mode** (agent team): main agent is CEO tracking all agents,
+standings worst-first, every promotion/demotion announced in front of the
+whole company, CEO demotable too, comeback work assigned bottom first.
+`apr verdict displeased <agent[,agent]> <reason>`, `apr brief <agent>`.
+
+**Switching, no friction:** `apr init --mode solo|multi|auto`
+(auto: 0-1 agent solo, 2+ multi), `apr mode [solo|multi|auto] [agent]`.
+Existing scorecards migrate to multi. Adding a second agent in solo
+auto-switches to multi (main agent becomes CEO). All balances/history are
+preserved across switches; dormant agents restore when multi returns.
+Same verdict workflow, brief, standings, hooks, and PR comment in both modes.

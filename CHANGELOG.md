@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Two modes. **Solo:** one main agent tracks its own point card, title, debt, and social standing with the Director (Trusted Right Hand → Main Agent on Probation → Termination Review); agent name optional in verdict/penalty/reward/brief. **Multi:** main agent is CEO tracking all agents with company announcements. `apr init --mode solo|multi|auto`, `apr mode [solo|multi|auto] [agent]`, auto = 0-1 agent solo, 2+ multi.
+- Smooth switching: existing scorecards migrate to multi by default; adding a second agent in solo auto-switches to multi (main agent becomes CEO); switching preserves all balances/history, dormant agents restore on return to multi.
+- Mode-aware brief/standings/announcements/markdown/history/PR comment/demo (`apr demo --mode solo|multi|auto`). Library: `MODES`, `SOLO_TITLES`, `SOLO_RULES`, `normalizeMode`, `detectMode`, `modeOf`, `setMode`, `mainAgentName`, `rulesFor`; `emptyScorecard(project, director, {mode, agent, agents})`.
+- docs/MODES.md detailed both workflows; README/templates/docs updated.
+
 ## 0.3.0
 
 - Friction removed: Director only says impressed/displeased; CEO maintains points. `apr verdict impressed|displeased <agent[,agent]> <reason>` auto-allocates with printed reasoning (base 1, strong 2, exceptional/multiple 3/2, own-mistake fix 0), `--dry-run` suggest, `--points N` override. Library `suggestAllocation`, `applyVerdict`.
