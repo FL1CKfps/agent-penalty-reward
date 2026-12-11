@@ -4,13 +4,15 @@
 
 First release.
 
-- Public penalty/reward scorecard for multi-agent AI work: shame intentional, one reward cancels one penalty, rewards only when the human is impressed, conductor included.
+- Public penalty/reward scorecard for multi-agent AI work: shame intentional, one reward cancels one penalty, rewards only when the Director is impressed, conductor included.
 - CLI (`apr` / `agent-penalty-reward`): `init`, `standings`, `penalty`, `reward`, `brief`, `history`, `install`, `--help`, `--version`.
 - State in your repo: `.agent-scorecard.json` + generated `AGENT-SCORECARD.md`. Zero dependencies, Node >= 18.
 - Installers: Muse skill, Claude Code (`CLAUDE.md`), Antigravity/Gemini (`GEMINI.md` + `AGENTS.md`), Cursor (`.cursor/rules/`), generic `AGENTS.md`. Idempotent.
 - Library API: `emptyScorecard`, `load`, `save`, `ensureAgent`, `addPenalty`, `addReward`, `net`, `standings`, `toMarkdown`, `brief`, `history`.
 
-## 0.2.0 — the harsh edition
+## 0.2.0
+
+- Director role: Director above CEO, never promoted/demoted, sole goal impress the Director; CEO allocates points by attribution. `apr director <name>`, `setDirector`/`directorName`. — the harsh edition
 
 - Shame, never demotivation: every announcement/brief carries a numbered comeback path (exact promotions to zero and to the top, next earnable promotion), comeback work assigned bottom first, hopeless language removed. Library: `comeback`, `comebackText`.
 

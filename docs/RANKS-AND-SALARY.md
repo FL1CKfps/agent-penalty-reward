@@ -20,6 +20,27 @@ but unproven and earns no privileges.
 | −4 | Performance Improvement Plan | Work replaced not polished |
 | −5 or less | Termination Review | Replacement on the table |
 
+## The Director, above the CEO
+
+The **Director** is the human whose verdict decides everything. The Director
+sits above the CEO, has no balance, rank, promotion, or demotion, and never
+appears on the standings table. The Director promotes and demotes; the
+Director is never promoted or demoted.
+
+Every agent's sole goal is to **impress the Director**. Not the CEO, not the
+table, not each other: the Director. Work that does not impress the Director
+earns nothing, however busy, fast, or obedient it was.
+
+The CEO serves the Director. When the Director says what impressed or
+displeased them, the CEO allocates the points: how many, and to whom, by
+actual responsibility (who proposed, approved, built, relayed), unless the
+Director directs the allocation. The CEO announces every promotion and
+demotion company-wide in the Director's name, relays standings in every
+brief, and takes CEO demotions publicly like everyone else.
+
+Name the Director with `apr director <name>` (default: Director). The CLI
+refuses to promote, demote, rank, or roster the Director.
+
 ## CEO titles
 
 +3 CEO, Partner Track · 0..+2 CEO · −1 CEO on Probation · −2 Demoted CEO ·

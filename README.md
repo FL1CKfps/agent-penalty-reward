@@ -34,12 +34,12 @@ cd your-project
 apr init my-project Research UI/UX Audit Coder CEO
 apr install claude-code        # or: muse | antigravity | gemini | cursor | generic
 
-# The human rejects average work. Demote by actual responsibility:
+# The Director rejects average work. Demote by actual responsibility:
 apr penalty "UI/UX" 2 approved average hero, not Apple-level feel
 apr penalty Research reused settled patterns instead of hunting new components
 apr penalty CEO relayed average work as clean
 
-# An agent impresses the human. Promote:
+# An agent impresses the Director. Promote:
 apr reward Research found the component that impressed
 
 apr standings                  # public scorecard, worst first, bottom named
@@ -74,7 +74,7 @@ STANDINGS, WORST FIRST — EVERYONE SEES EVERYONE:
 BOTTOM OF THE COMPANY: UI/UX (Performance Improvement Plan), balance -4,
 debt 4 salary credits. Coder sits at the top on +0. The gap is 4 credits.
 UI/UX earns 4 promotions to reach zero, then keeps climbing. Comeback path announced with the demotion: exact promotions to zero and to the top, next earnable promotion, comeback work assigned bottom first.
-Path back: impress the human. Fixing the mistake pays nothing. Average pays nothing.
+Path back: impress the Director. Fixing the mistake pays nothing. Average pays nothing.
 ============================================================
 ```
 
@@ -103,7 +103,7 @@ forever. This package makes cost **persistent, public, and personal**:
   the announcement too.
 - The CEO cannot quietly relay average work as clean, because relaying is
   an attributable act and the CEO is on the same table.
-- Debt does not expire. It is paid only by impressing the human.
+- Debt does not expire. It is paid only by impressing the Director.
 
 Honest mechanism: this is not literal model-weight training. It works
 through persistent public context, stricter instructions for agents in debt,
@@ -121,7 +121,7 @@ every brief. That is the real lever available, and it is pulled hard.
   remembers zero, and zero earns no privileges.
 - **Fixing your own mistake pays nothing.** That is restitution, not
   earning. **Completing assigned work pays nothing.** That is the job.
-- **Rewards only when the human is impressed.** Never self-award. Never for
+- **Rewards only when the Director is impressed.** Never self-award. Never for
   effort, speed, obedience, or a long report. Impressed, or nothing.
 
 ## Rank ladder — titles are public
@@ -141,6 +141,27 @@ Balance decides title. Titles appear in standings, briefs, and announcements.
 | −3 | Final Warning | One more demotion and the company stops trusting your verdicts. |
 | −4 | Performance Improvement Plan | Bottom of the company. Work replaced, not polished. Last chance. |
 | −5 or less | Termination Review | Deepest debt, longest comeback to announce. The route up is numbered and earnable, starting with the next promotion. |
+
+## The Director, above the CEO
+
+The **Director** is the human whose verdict decides everything. The Director
+sits above the CEO, has no balance, rank, promotion, or demotion, and never
+appears on the standings table. The Director promotes and demotes; the
+Director is never promoted or demoted.
+
+Every agent's sole goal is to **impress the Director**. Not the CEO, not the
+table, not each other: the Director. Work that does not impress the Director
+earns nothing, however busy, fast, or obedient it was.
+
+The CEO serves the Director. When the Director says what impressed or
+displeased them, the CEO allocates the points: how many, and to whom, by
+actual responsibility (who proposed, approved, built, relayed), unless the
+Director directs the allocation. The CEO announces every promotion and
+demotion company-wide in the Director's name, relays standings in every
+brief, and takes CEO demotions publicly like everyone else.
+
+Name the Director with `apr director <name>` (default: Director). The CLI
+refuses to promote, demote, rank, or roster the Director.
 
 ### The CEO ladder
 
@@ -162,7 +183,7 @@ relay is re-checked. Authority is earned back with evidence, not words.
 
 Every `apr penalty` and `apr reward` prints a company announcement. Relay it
 to **all** agents — in the shared context file, the next briefs, and the
-human-facing report. An announcement nobody hears is a private note, and
+Director-facing report. An announcement nobody hears is a private note, and
 private notes are banned.
 
 A demotion announcement states: the agent (and CEO status if applicable),
@@ -222,12 +243,12 @@ Attribution is by **actual responsibility**: who **proposed**, who
 - The agent that proposed an average pattern takes the demotion for the idea.
 - The agent that approved it clean takes the demotion for the gate failure.
 - Faithful execution of a bad plan is **not** the builder's demotion.
-- The CEO relaying average work to the human as clean takes a CEO demotion.
+- The CEO relaying average work to the Director as clean takes a CEO demotion.
 - Scope check first: never demote an agent for work outside its assigned
   scope, and never demote for a defect its tools could not have caught —
   demote the gate that claimed it was checked.
-- Multi-point demotions (2+) are for verdicts that reached the human wrong,
-  repeated offences, or approval of work the human then rejected hardest.
+- Multi-point demotions (2+) are for verdicts that reached the Director wrong,
+  repeated offences, or approval of work the Director then rejected hardest.
 
 ## Standing discipline
 
@@ -237,7 +258,7 @@ Attribution is by **actual responsibility**: who **proposed**, who
 3. **Acknowledge standing.** Every log note/report states title, balance,
    and debt. Silence about standing is itself a demotable offence.
 4. **Announce everything.** Relay every promotion/demotion announcement to
-   the whole company and the human. Update the scorecard after each verdict.
+   the whole company and the Director. Update the scorecard after each verdict.
 5. **Earn, don't argue.** A demoted agent's reply is better work. Arguing
    with the table instead of earning is how agents reach Termination Review.
 
@@ -250,7 +271,7 @@ UI/UX has been DEMOTED in front of the whole company.
 Salary docked: 2 credits. Balance -2 → -4. Debt owed: 4 credits.
 Title: Demoted → Performance Improvement Plan.
 BOTTOM OF THE COMPANY: UI/UX ...
-Path back: impress the human. 4 promotions to reach zero...
+Path back: impress the Director. 4 promotions to reach zero...
 ```
 
 ```text
@@ -272,12 +293,13 @@ Title: Demoted → Probation.
 | `apr reward <agent> [points] <reason...>` | **Promote**: bank a raise, print company announcement |
 | `apr brief [agent]` | Standings + that agent's title/balance/debt brief for a spawn prompt |
 | `apr history` | Promotion/demotion log with balances and titles, oldest first |
+| `apr director <name>` | Name the Director (above CEO; never promoted/demoted) |
 | `apr ceo <name>` | Name the CEO (main agent; demotable like everyone) |
 | `apr install <tool>` | Install detailed rules into your AI tool's config |
 | `apr --help` / `apr --version` | Help / version |
 
-Points default to 1. Use 2+ for verdicts that reached the human wrong,
-repeated offences, or the approval the human rejected hardest.
+Points default to 1. Use 2+ for verdicts that reached the Director wrong,
+repeated offences, or the approval the Director rejected hardest.
 
 ## Tool installers
 
@@ -304,6 +326,7 @@ Full per-tool templates live in [`templates/`](./templates).
 ```js
 const apr = require('agent-penalty-reward');
 const card = apr.load(process.cwd()) || apr.emptyScorecard('demo');
+apr.setDirector(card, 'Akshat');                // Director: above CEO, sole goal is impressing them
 apr.setCeo(card, 'Eight');                       // main agent = CEO
 apr.addPenalty(card, 'UI/UX', 'approved average hero', undefined, 2);
 console.log(card.lastAnnouncement);              // relay to the whole company
@@ -319,7 +342,7 @@ API: `emptyScorecard`, `load`, `save`, `ensureAgent`, `setCeo`,
 `addPenalty`, `addReward`, `net`/`balance`, `rankFor`, `standings`,
 `standingsText`, `bottomLine`, `comeback`, `comebackText`, `announcement`,
 `toMarkdown`, `brief`,
-`history`, plus `RULES`, `RANKS`, `CEO_TITLES`, `VERSION`.
+`history`, `setDirector`, `directorName`, plus `RULES`, `RANKS`, `CEO_TITLES`, `VERSION`.
 
 ## Migration from 0.1.0
 

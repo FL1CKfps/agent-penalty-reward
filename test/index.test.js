@@ -162,3 +162,35 @@ test('comeback: no hopeless language in announcements, briefs, markdown', () => 
   assert.doesNotMatch(text, /last chance|earn or sink|be replaced|zero is not impressive|nobody remembers/i);
   assert.match(text, /never demotivation/i);
 });
+
+test('director: above CEO, never promoted/demoted/ranked, sole goal impress Director', () => {
+  const card = lib.emptyScorecard('demo', 'Akshat');
+  lib.setCeo(card, 'Eight');
+  lib.ensureAgent(card, 'Research');
+  assert.strictEqual(lib.directorName(card), 'Akshat');
+  assert.throws(() => lib.addReward(card, 'Akshat', 'great'), /Director and cannot be promoted/);
+  assert.throws(() => lib.addPenalty(card, 'Director', 'bad'), /Director and cannot be demoted/);
+  assert.throws(() => lib.ensureAgent(card, 'Akshat'), /never promoted, demoted, ranked/);
+  assert.throws(() => lib.setCeo(card, 'Akshat'), /Director/);
+  assert.ok(!lib.standings(card).some(s => s.name === 'Akshat'));
+  lib.addReward(card, 'Research', 'founder/review component impressed', undefined, 2);
+  assert.match(card.lastAnnouncement, /Director: Akshat — above the CEO, never promoted or demoted/);
+  assert.match(card.lastAnnouncement, /Director's verdict: impressed\. CEO allocated 2 points by actual responsibility/);
+  assert.match(lib.brief(card, 'Research'), /sole goal is to impress the Director/);
+  assert.match(lib.toMarkdown(card), /Director: Akshat/);
+  assert.match(lib.RULES, /THE DIRECTOR IS ABOVE THE CEO/);
+  assert.match(lib.RULES, /allocates points by actual responsibility/);
+});
+
+test('director: cli command, migration default, save/load', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apr-'));
+  runCli(['init', 'demo', 'Research', 'CEO'], dir);
+  assert.match(runCli(['director', 'Akshat'], dir), /Director named: Akshat\. Above the CEO/);
+  assert.strictEqual(lib.load(dir).director.name, 'Akshat');
+  assert.throws(() => runCli(['penalty', 'Akshat', 'bad'], dir));
+  assert.match(runCli(['brief', 'Research'], dir), /DIRECTOR: Akshat/);
+  const old = lib.emptyScorecard('old'); delete old.director;
+  const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'apr-'));
+  fs.writeFileSync(path.join(dir2, '.agent-scorecard.json'), JSON.stringify(old));
+  assert.strictEqual(lib.directorName(lib.load(dir2)), 'Director');
+});

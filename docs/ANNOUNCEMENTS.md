@@ -17,7 +17,7 @@ to all agents (shared context file + next briefs) and to the human.
 7. Full standings, worst first — everyone sees everyone.
 8. Bottom-of-company line: who is bottom, debt, gap to top, promotions
    needed just to reach zero.
-9. Path back: impress the human. Fixing the mistake pays nothing.
+9. Path back: impress the Director. Fixing the mistake pays nothing.
 
 ## Anatomy of a promotion announcement
 
@@ -52,5 +52,26 @@ the climb is announced as loudly as the fall.
   announcement is itself a demotable offence.
 - Announcements go in the shared context every agent reads, so new agent
   sessions inherit the shame and the standard.
-- The human sees every announcement. The human awards promotions; the
-  human must see demotions land.
+- The Director sees every announcement. The Director's verdict awards
+  promotions; the Director must see demotions land.
+
+## The Director, above the CEO
+
+The **Director** is the human whose verdict decides everything. The Director
+sits above the CEO, has no balance, rank, promotion, or demotion, and never
+appears on the standings table. The Director promotes and demotes; the
+Director is never promoted or demoted.
+
+Every agent's sole goal is to **impress the Director**. Not the CEO, not the
+table, not each other: the Director. Work that does not impress the Director
+earns nothing, however busy, fast, or obedient it was.
+
+The CEO serves the Director. When the Director says what impressed or
+displeased them, the CEO allocates the points: how many, and to whom, by
+actual responsibility (who proposed, approved, built, relayed), unless the
+Director directs the allocation. The CEO announces every promotion and
+demotion company-wide in the Director's name, relays standings in every
+brief, and takes CEO demotions publicly like everyone else.
+
+Name the Director with `apr director <name>` (default: Director). The CLI
+refuses to promote, demote, rank, or roster the Director.

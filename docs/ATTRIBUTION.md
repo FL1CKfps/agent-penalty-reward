@@ -11,7 +11,7 @@ random, and a random table motivates nobody.
 | Proposed | The idea/pattern itself was average or wrong | Research proposed screenshot-in-frame hero |
 | Approved | The gate called average work clean | UI/UX approved it; Audit scope was correctness, not feel |
 | Built | Execution defect within the builder's control | Headline hidden behind cutout; wrong image mapped to a service |
-| Relayed | The CEO reported average work to the human as clean | CEO relayed "clean" verdicts the human then rejected |
+| Relayed | The CEO reported average work to the Director as clean | CEO relayed "clean" verdicts the Director then rejected |
 
 ## Rules
 
@@ -27,3 +27,24 @@ random, and a random table motivates nobody.
   announced publicly is worse than a late one.
 - Promotions attribute the same way: who actually impressed — the finder,
   the builder, or the gate that caught what everyone missed.
+
+## The Director, above the CEO
+
+The **Director** is the human whose verdict decides everything. The Director
+sits above the CEO, has no balance, rank, promotion, or demotion, and never
+appears on the standings table. The Director promotes and demotes; the
+Director is never promoted or demoted.
+
+Every agent's sole goal is to **impress the Director**. Not the CEO, not the
+table, not each other: the Director. Work that does not impress the Director
+earns nothing, however busy, fast, or obedient it was.
+
+The CEO serves the Director. When the Director says what impressed or
+displeased them, the CEO allocates the points: how many, and to whom, by
+actual responsibility (who proposed, approved, built, relayed), unless the
+Director directs the allocation. The CEO announces every promotion and
+demotion company-wide in the Director's name, relays standings in every
+brief, and takes CEO demotions publicly like everyone else.
+
+Name the Director with `apr director <name>` (default: Director). The CLI
+refuses to promote, demote, rank, or roster the Director.

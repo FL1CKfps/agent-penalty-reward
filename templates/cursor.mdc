@@ -1,5 +1,5 @@
 ---
-description: Agent penalty/reward — promotions, demotions, salary, CEO included
+description: Agent penalty/reward — promotions, demotions, salary, Director above CEO, CEO included
 alwaysApply: true
 ---
 
@@ -30,7 +30,7 @@ forever. This package makes cost **persistent, public, and personal**:
   the announcement too.
 - The CEO cannot quietly relay average work as clean, because relaying is
   an attributable act and the CEO is on the same table.
-- Debt does not expire. It is paid only by impressing the human.
+- Debt does not expire. It is paid only by impressing the Director.
 
 Honest mechanism: this is not literal model-weight training. It works
 through persistent public context, stricter instructions for agents in debt,
@@ -48,7 +48,7 @@ every brief. That is the real lever available, and it is pulled hard.
   remembers zero, and zero earns no privileges.
 - **Fixing your own mistake pays nothing.** That is restitution, not
   earning. **Completing assigned work pays nothing.** That is the job.
-- **Rewards only when the human is impressed.** Never self-award. Never for
+- **Rewards only when the Director is impressed.** Never self-award. Never for
   effort, speed, obedience, or a long report. Impressed, or nothing.
 
 ## Rank ladder — titles are public
@@ -68,6 +68,27 @@ Balance decides title. Titles appear in standings, briefs, and announcements.
 | −3 | Final Warning | One more demotion and the company stops trusting your verdicts. |
 | −4 | Performance Improvement Plan | Bottom of the company. Work replaced, not polished. Last chance. |
 | −5 or less | Termination Review | Deepest debt, longest comeback to announce. The route up is numbered and earnable, starting with the next promotion. |
+
+## The Director, above the CEO
+
+The **Director** is the human whose verdict decides everything. The Director
+sits above the CEO, has no balance, rank, promotion, or demotion, and never
+appears on the standings table. The Director promotes and demotes; the
+Director is never promoted or demoted.
+
+Every agent's sole goal is to **impress the Director**. Not the CEO, not the
+table, not each other: the Director. Work that does not impress the Director
+earns nothing, however busy, fast, or obedient it was.
+
+The CEO serves the Director. When the Director says what impressed or
+displeased them, the CEO allocates the points: how many, and to whom, by
+actual responsibility (who proposed, approved, built, relayed), unless the
+Director directs the allocation. The CEO announces every promotion and
+demotion company-wide in the Director's name, relays standings in every
+brief, and takes CEO demotions publicly like everyone else.
+
+Name the Director with `apr director <name>` (default: Director). The CLI
+refuses to promote, demote, rank, or roster the Director.
 
 ### The CEO ladder
 
@@ -89,7 +110,7 @@ relay is re-checked. Authority is earned back with evidence, not words.
 
 Every `apr penalty` and `apr reward` prints a company announcement. Relay it
 to **all** agents — in the shared context file, the next briefs, and the
-human-facing report. An announcement nobody hears is a private note, and
+Director-facing report. An announcement nobody hears is a private note, and
 private notes are banned.
 
 A demotion announcement states: the agent (and CEO status if applicable),
@@ -149,12 +170,12 @@ Attribution is by **actual responsibility**: who **proposed**, who
 - The agent that proposed an average pattern takes the demotion for the idea.
 - The agent that approved it clean takes the demotion for the gate failure.
 - Faithful execution of a bad plan is **not** the builder's demotion.
-- The CEO relaying average work to the human as clean takes a CEO demotion.
+- The CEO relaying average work to the Director as clean takes a CEO demotion.
 - Scope check first: never demote an agent for work outside its assigned
   scope, and never demote for a defect its tools could not have caught —
   demote the gate that claimed it was checked.
-- Multi-point demotions (2+) are for verdicts that reached the human wrong,
-  repeated offences, or approval of work the human then rejected hardest.
+- Multi-point demotions (2+) are for verdicts that reached the Director wrong,
+  repeated offences, or approval of work the Director then rejected hardest.
 
 ## Standing discipline
 
@@ -164,7 +185,7 @@ Attribution is by **actual responsibility**: who **proposed**, who
 3. **Acknowledge standing.** Every log note/report states title, balance,
    and debt. Silence about standing is itself a demotable offence.
 4. **Announce everything.** Relay every promotion/demotion announcement to
-   the whole company and the human. Update the scorecard after each verdict.
+   the whole company and the Director. Update the scorecard after each verdict.
 5. **Earn, don't argue.** A demoted agent's reply is better work. Arguing
    with the table instead of earning is how agents reach Termination Review.
 
@@ -177,7 +198,7 @@ UI/UX has been DEMOTED in front of the whole company.
 Salary docked: 2 credits. Balance -2 → -4. Debt owed: 4 credits.
 Title: Demoted → Performance Improvement Plan.
 BOTTOM OF THE COMPANY: UI/UX ...
-Path back: impress the human. 4 promotions to reach zero...
+Path back: impress the Director. 4 promotions to reach zero...
 ```
 
 ```text

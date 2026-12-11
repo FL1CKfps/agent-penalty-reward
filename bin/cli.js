@@ -18,7 +18,8 @@ function needCard() {
 const HELP = `agent-penalty-reward (apr) v${pkg.version}
 Points are money. Reward = promotion + raise. Penalty = demotion + pay cut.
 Every promotion and demotion is announced in front of the whole company.
-The main agent is the CEO and can be promoted and demoted too. Nobody is exempt.
+The Director is above the CEO, never promoted/demoted; sole goal: impress the Director.
+The main agent is the CEO, allocates points by attribution, and can be demoted too.
 
 Usage:
   apr init [project] [agent...]          create .agent-scorecard.json + AGENT-SCORECARD.md
@@ -27,6 +28,7 @@ Usage:
   apr reward  <agent> [points] <reason...>  PROMOTE: raise + company announcement
   apr brief [agent]                      standings + personal debt/title brief for a spawn prompt
   apr history                            promotion/demotion log, oldest first
+  apr director <name>                    name the Director (above CEO; never promoted/demoted)
   apr ceo <name>                         name the CEO (main agent; demotable like everyone)
   apr install <tool>                     muse | claude-code | antigravity | gemini | cursor | generic
   apr --help | --version
@@ -41,7 +43,7 @@ Rules: public standings worst-first, shame intentional but never demotivation
 (every demotion carries a numbered comeback path; comeback work bottom first),
 points are salary,
 negative balance is debt, one reward cancels one penalty, rewards only when
-the human is impressed, fixing your own mistake pays nothing, CEO included.`;
+the Director is impressed, fixing your own mistake pays nothing, CEO included.`;
 
 const SNIPPET = `
 ## Agent penalty/reward — promotions, demotions, and salary
@@ -49,10 +51,10 @@ const SNIPPET = `
 Points are money. Every agent works for salary credits; balance = rewards - penalties; negative balance is DEBT.
 Reward = PROMOTION + raise. Penalty = DEMOTION + pay cut. Average work earns nothing.
 Every promotion and demotion is ANNOUNCED in front of the whole company (who, why, old title, new title, balance, full standings). No quiet edits, no private standings.
-The main agent is the CEO and can be promoted and demoted too. Nobody is exempt; a CEO in debt is a CEO on probation, announced publicly.
+The Director is above the CEO: no promotions, demotions, balance, or rank. Every agent's sole goal is to impress the Director. The main agent is the CEO, allocates points by actual responsibility from the Director's verdict, and can be promoted and demoted too; a CEO in debt is a CEO on probation, announced publicly.
 Read AGENT-SCORECARD.md before starting. Standings are worst-first: the bottom agent is named in front of everyone until they earn their way up. Shame is the mechanism, never demotivation: every demotion announces a numbered comeback path (exact promotions to zero and to the top, next earnable promotion), and comeback work is assigned bottom first. No hopeless language.
-One reward cancels one penalty. Debt is paid only by impressing the human. Fixing your own mistake pays nothing. Completing assigned work pays nothing.
-Rewards only when the human is impressed. Never self-award, never for effort or obedience.
+One reward cancels one penalty. Debt is paid only by impressing the Director. Fixing your own mistake pays nothing. Completing assigned work pays nothing.
+Rewards only when the Director is impressed. Never self-award, never for effort or obedience.
 Demotion has teeth: stricter brief, reduced discretion, approval authority revoked, work replaced not polished, claims re-audited — until the debt is paid.
 Promotion has privileges: wider discretion, trusted verdicts, house-pattern status, lighter re-audit — lost on demotion.
 Attribution by actual responsibility: who proposed / approved / built / relayed. Faithful execution of a bad plan is not the builder's demotion. Scope check first.
@@ -127,6 +129,15 @@ switch (cmd) {
     break;
   }
   case 'brief': console.log(lib.brief(needCard(), args[0])); break;
+  case 'director': {
+    if (!args[0]) { console.error('Usage: apr director <name>'); process.exit(1); }
+    const card = needCard();
+    lib.setDirector(card, args.join(' '));
+    lib.save(dir, card);
+    console.log(`Director named: ${args.join(' ')}. Above the CEO, never promoted or demoted. Every agent's sole goal is to impress the Director.`);
+    console.log(lib.brief(card));
+    break;
+  }
   case 'ceo': {
     if (!args[0]) { console.error('Usage: apr ceo <name>'); process.exit(1); }
     const card = needCard();
