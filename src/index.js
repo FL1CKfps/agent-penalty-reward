@@ -4,12 +4,12 @@ const path = require('path');
 
 const JSON_FILE = '.agent-scorecard.json';
 const MD_FILE = 'AGENT-SCORECARD.md';
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const { TEMPLATES, listTemplates, getTemplate } = require('./templates');
 const MODES = ['solo', 'multi'];
 
 /**
- * agent-penalty-reward v0.5.0 — templates first, plus auto-verdicts, seasons, badges, leaderboard.
+ * agent-penalty-reward v0.6.0 — automatic watcher, templates first, plus auto-verdicts, seasons, badges, leaderboard.
  * Points are money. Reward = promotion + raise. Penalty = demotion + pay cut.
  * Every promotion/demotion is announced in front of the whole company.
  * The Director sits above the CEO, is never promoted or demoted, and is the
@@ -93,7 +93,7 @@ function isCeoName(name) { return /^(ceo|conductor|main agent)$/i.test(String(na
 
 function emptyScorecard(project, director, options) {
   const opts = typeof options === 'string' ? { mode: options } : (options || {});
-  const card = { project: project || 'project', created: new Date().toISOString().slice(0, 10), version: VERSION, mode: 'multi', mainAgent: null, director: { name: director && String(director).trim() ? String(director).trim() : 'Director' }, agents: {}, history: [], appeals: [], seasons: [], season: null, template: null, settings: { requireEvidence: false, allowSelfReward: false } };
+  const card = { project: project || 'project', created: new Date().toISOString().slice(0, 10), version: VERSION, mode: 'multi', mainAgent: null, director: { name: director && String(director).trim() ? String(director).trim() : 'Director' }, agents: {}, history: [], appeals: [], seasons: [], season: null, template: null, settings: { requireEvidence: false, allowSelfReward: false }, watch: { pending: [], processed: [] } };
   const agents = opts.agents || (opts.agent || opts.mainAgent || opts.ceo ? [opts.agent || opts.mainAgent || opts.ceo] : []);
   for (const name of agents) {
     const n = String(name).trim(); if (!n) continue;
@@ -164,6 +164,9 @@ function load(dir) {
   if (!('season' in card)) card.season = null;
   if (!('template' in card)) card.template = null;
   card.settings = Object.assign({ requireEvidence: false, allowSelfReward: false }, card.settings || {});
+  card.watch = Object.assign({ pending: [], processed: [] }, card.watch || {});
+  if (!Array.isArray(card.watch.pending)) card.watch.pending = [];
+  if (!Array.isArray(card.watch.processed)) card.watch.processed = [];
   if (!card.director || !card.director.name) card.director = { name: 'Director' }; // pre-Director scorecards migrate
   if (!MODES.includes(card.mode)) card.mode = 'multi'; // existing scorecards migrate to multi by default
   card.version = VERSION;
@@ -730,6 +733,110 @@ function resolveAppeal(card, id, outcome) {
   return a;
 }
 
+/* ---------------- v0.6.0: automatic watcher ----------------
+   The main agent no longer bookkeeps by hand. Subagent completions are
+   recorded as pending work (hook or event file); the Director's ordinary
+   impressed/displeased chat input is parsed automatically and points are
+   allocated to the agents whose pending work it refers to. Manual
+   `apr verdict` remains as an override, never the normal path. */
+
+function ensureWatch(card) {
+  card.watch = Object.assign({ pending: [], processed: [] }, card.watch || {});
+  if (!Array.isArray(card.watch.pending)) card.watch.pending = [];
+  if (!Array.isArray(card.watch.processed)) card.watch.processed = [];
+  return card.watch;
+}
+function watchEventId(event) {
+  if (event && (event.id || event.eventId || event.event_id)) return String(event.id || event.eventId || event.event_id);
+  const basis = JSON.stringify(event || {});
+  let h = 5381; for (let i = 0; i < basis.length; i++) h = ((h << 5) + h + basis.charCodeAt(i)) >>> 0;
+  return 'evt-' + h.toString(36);
+}
+function alreadyProcessed(card, id) { return ensureWatch(card).processed.includes(id); }
+function markProcessed(card, id) {
+  const w = ensureWatch(card);
+  if (!w.processed.includes(id)) w.processed.push(id);
+  if (w.processed.length > 500) w.processed = w.processed.slice(-500);
+}
+
+const DIRECTOR_POSITIVE = /\b(impressed|amazing|brilliant|excellent|fantastic|outstanding|exceptional|flawless|masterpiece|perfect|love it|loved it|great job|great work|well done|superb|incredible)\b/i;
+const DIRECTOR_NEGATIVE = /\b(displeased|disappointed|not impressed|unimpressed|average|terrible|awful|unacceptable|sloppy|poor work|bad work|weak work|hate it|furious|disaster)\b/i;
+function parseDirectorInput(card, text) {
+  const input = String(text || '').trim();
+  if (!input) return null;
+  // A question about being impressed is not a verdict.
+  if (/^(are|is|was|were|do|did|would|should|can|could)\b[^.]*\?\s*$/i.test(input)) return null;
+  const negative = DIRECTOR_NEGATIVE.test(input);
+  const positive = DIRECTOR_POSITIVE.test(input) && !/\bnot impressed\b/i.test(input);
+  if (!positive && !negative) return null;
+  const verdict = negative && !/\b(but|however)\b[^.]*\b(impressed|amazing|brilliant|excellent|love)/i.test(input) ? 'displeased' : 'impressed';
+  const mentioned = Object.keys(card.agents || {}).filter(name =>
+    new RegExp('(^|[^A-Za-z0-9])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^A-Za-z0-9]|$)', 'i').test(input));
+  if (/\b(ceo|main agent)\b/i.test(input) && !mentioned.includes(mainAgentName(card))) mentioned.push(mainAgentName(card));
+  return { verdict, agents: mentioned, reason: input, source: 'director-input' };
+}
+
+function recordSubagentEvent(card, event) {
+  const ev = event || {};
+  const id = watchEventId(ev);
+  if (alreadyProcessed(card, id)) return { duplicate: true, id, pending: ensureWatch(card).pending.filter(x => !x.settled) };
+  const agent = String(ev.agent || ev.name || ev.agentName || ev.agent_type || ev.agentType || ev.subagent_type || ev.subagentType || '').trim();
+  if (!agent) throw new Error('Subagent event needs an agent name (agent, name, or agent_type).');
+  if (isDirectorName(card, agent)) throw new Error(`${directorName(card)} is the Director and cannot be watched for points.`);
+  ensureAgent(card, agent);
+  const status = String(ev.status || ev.type || 'completed').toLowerCase();
+  const entry = { id, agent, status,
+    summary: String(ev.summary || ev.task || ev.result || ev.last_assistant_message || ev.message || 'subagent work').slice(0, 500),
+    at: ev.at || ev.timestamp || new Date().toISOString(), settled: false };
+  ensureWatch(card).pending.push(entry);
+  markProcessed(card, id);
+  return { duplicate: false, id, entry, pending: ensureWatch(card).pending.filter(x => !x.settled),
+    message: `WATCHING: ${agent} finished (${status}) — work pending the Director's verdict. No points yet: rewards only when the Director is impressed.` };
+}
+
+function pendingWork(card) { return ensureWatch(card).pending.filter(x => !x.settled); }
+
+function processDirectorInput(card, text, options) {
+  const opts = options || {};
+  const parsed = parseDirectorInput(card, text);
+  if (!parsed) return { matched: false, allocations: [], announcements: [], message: 'No Director verdict detected; no points moved.' };
+  const pending = pendingWork(card);
+  let agents = parsed.agents;
+  if (!agents.length && pending.length) agents = [...new Set(pending.map(x => x.agent))];
+  if (!agents.length) agents = [mainAgentName(card)]; // solo main agent, or CEO accountable for the relay
+  const settledEntries = pending.filter(x => agents.includes(x.agent));
+  const context = settledEntries.length
+    ? ` [watched subagent work: ${settledEntries.map(x => `${x.agent}: ${x.summary}`).join('; ')}]` : '';
+  const before = (card.history || []).length;
+  const result = applyVerdict(card, parsed.verdict, agents, parsed.reason + context, opts);
+  for (let i = before; i < card.history.length; i++) { card.history[i].source = 'automatic-watch'; card.history[i].automatic = true; }
+  if (!opts.dryRun) for (const x of settledEntries) { x.settled = true; x.settledVerdict = parsed.verdict; x.settledAt = new Date().toISOString(); }
+  return { matched: true, automatic: true, verdict: parsed.verdict, agents, settled: settledEntries.map(x => x.id),
+    allocations: result.allocations, announcements: result.announcements,
+    message: `AUTOMATIC: Director input parsed as ${parsed.verdict}; points allocated to ${agents.join(', ')} without manual bookkeeping.` };
+}
+
+function processWatchEvent(card, event, options) {
+  const ev = event || {};
+  const type = String(ev.type || ev.event || '').toLowerCase();
+  if (['director-input','director_input','user-message','user_message','user-prompt','prompt','message'].includes(type) || ev.text || ev.prompt) {
+    const id = watchEventId(ev);
+    if (alreadyProcessed(card, id)) return { duplicate: true, id, matched: false, announcements: [] };
+    const r = processDirectorInput(card, ev.text || ev.prompt || ev.message || '', options);
+    markProcessed(card, id);
+    return { ...r, id };
+  }
+  return recordSubagentEvent(card, ev);
+}
+
+function watchStatus(card) {
+  const pending = pendingWork(card);
+  return { pending, pendingCount: pending.length, processedCount: ensureWatch(card).processed.length,
+    message: pending.length
+      ? `Watching ${pending.length} unsettled subagent result(s): ${pending.map(x => `${x.agent} (${x.status})`).join(', ')}. Director impressed/displeased input will allocate points automatically.`
+      : 'Watcher idle: no unsettled subagent work. Subagent completions will be recorded pending the Director verdict.' };
+}
+
 module.exports = {
   JSON_FILE, MD_FILE, VERSION, MODES, RULES, SOLO_RULES, RANKS, CEO_TITLES, SOLO_TITLES,
   emptyScorecard, load, save, ensureAgent, setCeo, setDirector, directorName,
@@ -741,4 +848,5 @@ module.exports = {
   streaks, BADGES, badgesFor, seasonStatus, startSeason, endSeason,
   chartsData, leaderboardHtml, dashboardHtml, announcementPayload, sendAnnouncement,
   appeal, resolveAppeal,
+  parseDirectorInput, recordSubagentEvent, processDirectorInput, processWatchEvent, pendingWork, watchStatus,
 };

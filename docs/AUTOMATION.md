@@ -1,3 +1,20 @@
+# Automation — automatic points (v0.6.0)
+
+**Nobody bookkeeps by hand.** The main agent watches subagents: completions
+become pending work automatically. The Director talks normally —
+impressed/displeased in ordinary chat — and points allocate themselves.
+
+- Claude Code (`apr init --all`): `SubagentStop` hook records each subagent
+  completion pending; `UserPromptSubmit` hook parses Director input and
+  allocates to mentioned agents, else all unsettled pending work, else CEO.
+- Cursor: `beforeSubmitPrompt` director-input hook + brief hooks.
+- Generic tools: append JSON lines to `.agent-penalty-reward/events.jsonl`
+  (`subagent-completed`, `director-input`) and run `apr watch`
+  (`--once` drains and exits; default keeps watching).
+- `apr pending` shows unsettled work. No points before the Director verdict;
+  neutral chat/questions move nothing; duplicates deduped by event id.
+- Manual `apr verdict` remains an override, never the normal path.
+
 # Automation — friction removed (v0.4.0)
 
 Director only says **impressed** or **displeased** and what. Solo main agent maintains own point card; multi CEO maintains company points.

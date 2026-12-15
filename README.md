@@ -40,6 +40,32 @@ support · student project · indie hacker · devops/oncall · data/ML ·
 marketing · enterprise · remote-async · bug bounty.
 Full guide: [docs/TEMPLATES.md](docs/TEMPLATES.md).
 
+## Automatic points (0.6.0) — nobody bookkeeps by hand
+
+The main agent **watches subagents automatically**: every subagent completion
+is recorded as pending work (Claude Code `SubagentStop` hook, Cursor prompt
+hook, or the generic event file). The Director just talks normally —
+"amazing, impressed" or "that was average, not impressed" — and the
+`UserPromptSubmit` hook parses that input and **allocates points itself**
+to the agents whose pending work it refers to (mentioned agents win;
+otherwise all unsettled subagent work; solo = main agent, no pending = CEO).
+No points before the Director verdict, neutral chat and questions move
+nothing, duplicate events are deduped. Manual `apr verdict` is now an
+override, not the normal path.
+
+```bash
+apr init --all my-project Research Coder CEO   # installs watcher hooks
+apr pending                                    # subagent work awaiting verdict
+apr watch                                      # generic tools: watch events.jsonl
+apr director-input "amazing work, impressed"   # same parser, manual test
+```
+
+Generic event file `.agent-penalty-reward/events.jsonl`, one JSON per line:
+`{"type":"subagent-completed","agent":"Coder","summary":"..."}` then
+`{"type":"director-input","text":"excellent, impressed"}` — `apr watch`
+does the rest. Library: `parseDirectorInput`, `recordSubagentEvent`,
+`processDirectorInput`, `processWatchEvent`, `pendingWork`, `watchStatus`.
+
 ## New in 0.5.0
 
 ```bash

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- **Automatic points — main agent watches subagents, Director chat allocates.** Subagent completions are recorded as pending work automatically (Claude Code `SubagentStop` hook installed by `init --all`, Cursor prompt hook, generic `.agent-penalty-reward/events.jsonl` + `apr watch`). The Director's ordinary impressed/displeased input is parsed by the `UserPromptSubmit` hook (`apr hook user-prompt`) and points allocate themselves to mentioned agents, else all unsettled subagent work, else solo main agent / CEO. No points before the Director verdict; neutral chat and questions move nothing; duplicate events deduped; settled work marked with its verdict. Manual `apr verdict` is an override only.
+- CLI: `apr watch [--events file] [--once]`, `apr pending`, `apr director-input "<text>"`, `apr hook user-prompt|subagent-stop` (stdin JSON, never breaks the host tool).
+- Library: `parseDirectorInput`, `recordSubagentEvent`, `processDirectorInput`, `processWatchEvent`, `pendingWork`, `watchStatus`. Scorecards gain `watch: {pending, processed}` (migrated automatically).
+
 ## 0.5.0
 
 - ⭐ **Templates (star feature): 20 ready-made companies** — startup, solo founder, hackathon, product squad, engineering pod, design studio, agency, open source, research lab, content, sales, support, student project, indie hacker, devops/oncall, data/ML, marketing, enterprise, remote-async, bug bounty. Each ships roster, Director title, house rules, season length, scoring, badges. `apr templates`, `apr template show|apply <id>`, `apr init --template <id>`. Library `TEMPLATES`, `listTemplates`, `getTemplate`, `applyTemplate`. Guide: docs/TEMPLATES.md.

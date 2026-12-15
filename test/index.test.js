@@ -405,3 +405,58 @@ test('v0.5 anti-gaming: no self-reward, evidence, appeal overturn', () => {
   assert.strictEqual(resolved.status, 'overturned');
   assert.strictEqual(lib.net(card.agents.Coder), 0);
 });
+
+test('v0.6 automatic: subagent pending, Director impressed chat auto-allocates', () => {
+  const card = lib.emptyScorecard('x'); ['Research','Coder','CEO'].forEach(a=>lib.ensureAgent(card,a));
+  const ev = lib.recordSubagentEvent(card, { id:'e1', agent:'Coder', status:'completed', summary:'built templates' });
+  assert.strictEqual(ev.duplicate, false);
+  assert.strictEqual(lib.net(card.agents.Coder), 0); // no points before Director verdict
+  assert.strictEqual(lib.pendingWork(card).length, 1);
+  assert.strictEqual(lib.recordSubagentEvent(card, { id:'e1', agent:'Coder' }).duplicate, true);
+  const r = lib.processDirectorInput(card, 'amazing work, I am impressed');
+  assert.strictEqual(r.matched, true); assert.deepStrictEqual(r.agents, ['Coder']);
+  assert.ok(lib.net(card.agents.Coder) >= 2); // strong signal, allocated automatically
+  assert.strictEqual(lib.pendingWork(card).length, 0); // settled
+  assert.strictEqual(card.history.at(-1).source, 'automatic-watch');
+  // neutral chat moves nothing; questions are not verdicts
+  assert.strictEqual(lib.processDirectorInput(card, 'please continue with the next task').matched, false);
+  assert.strictEqual(lib.parseDirectorInput(card, 'are you impressed?'), null);
+  // displeased + mentioned agent
+  lib.recordSubagentEvent(card, { id:'e2', agent:'Research', summary:'average hero' });
+  const bad = lib.processDirectorInput(card, 'Research, that was average, not impressed');
+  assert.strictEqual(bad.verdict, 'displeased'); assert.ok(lib.net(card.agents.Research) < 0);
+});
+
+test('v0.6 automatic: watch events, dedupe, solo director input', () => {
+  const card = lib.emptyScorecard('x'); lib.ensureAgent(card,'Coder');
+  lib.processWatchEvent(card, { type:'subagent-completed', id:'w1', agent:'Coder', summary:'shipped' });
+  const r = lib.processWatchEvent(card, { type:'director-input', id:'w2', text:'excellent, impressed' });
+  assert.strictEqual(r.matched, true); assert.ok(lib.net(card.agents.Coder) > 0);
+  const dup = lib.processWatchEvent(card, { type:'director-input', id:'w2', text:'excellent, impressed' });
+  assert.strictEqual(dup.duplicate, true);
+  const solo = lib.emptyScorecard('me','Akshat',{mode:'solo',agent:'Eight'});
+  const sr = lib.processDirectorInput(solo, 'well done, impressed');
+  assert.deepStrictEqual(sr.agents, ['Eight']); assert.ok(lib.net(solo.agents.Eight) > 0);
+});
+
+test('v0.6 cli: watch --once, hooks, pending, director-input', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'apr-'));
+  runCli(['init','--all','demo','Research','Coder','CEO'],dir);
+  const settings = JSON.parse(fs.readFileSync(path.join(dir,'.claude','settings.json'),'utf8'));
+  assert.ok(JSON.stringify(settings).includes('hook user-prompt'));
+  assert.ok(JSON.stringify(settings).includes('hook subagent-stop'));
+  fs.mkdirSync(path.join(dir,'.agent-penalty-reward'),{recursive:true});
+  fs.writeFileSync(path.join(dir,'.agent-penalty-reward','events.jsonl'),
+    JSON.stringify({type:'subagent-completed',id:'c1',agent:'Coder',summary:'built it'})+'\n'+
+    JSON.stringify({type:'director-input',id:'c2',text:'amazing, impressed'})+'\n');
+  const out = runCli(['watch','--once'],dir);
+  assert.match(out,/AUTOMATIC/);
+  assert.ok(lib.net(lib.load(dir).agents.Coder) > 0);
+  assert.match(runCli(['pending'],dir),/Watcher idle/);
+  // hook stdin: subagent stop then director prompt
+  const { execFileSync } = require('child_process');
+  const hook = (args,input)=>execFileSync(process.execPath,[path.join(__dirname,'..','bin','cli.js'),...args],{cwd:dir,input,encoding:'utf8'});
+  assert.match(hook(['hook','subagent-stop'],JSON.stringify({agent_type:'Research',last_assistant_message:'found it'})),/WATCHING/);
+  assert.match(hook(['hook','user-prompt'],JSON.stringify({prompt:'brilliant, impressed'})),/AUTOMATIC/);
+  assert.ok(lib.net(lib.load(dir).agents.Research) > 0);
+});

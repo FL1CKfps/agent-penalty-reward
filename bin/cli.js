@@ -60,6 +60,12 @@ Usage:
   apr appeal <historyIndex> <by> <reason...>   anti-gaming appeal
   apr appeals                            list appeals
   apr resolve-appeal <id> upheld|overturned
+  apr watch [--events file] [--once]     AUTOMATIC: watch subagent/director events (JSONL,
+                                         default .agent-penalty-reward/events.jsonl); points
+                                         allocate themselves, no manual verdict needed
+  apr pending                            subagent work awaiting the Director verdict
+  apr director-input "<text>"            parse Director impressed/displeased chat, auto-allocate
+  apr hook user-prompt|subagent-stop     hook entrypoints (stdin JSON); installed by init --all
   apr --help | --version
 
 Examples:
@@ -95,7 +101,7 @@ Demotion has teeth: stricter brief, reduced discretion, approval authority revok
 Promotion has privileges: wider discretion, trusted verdicts, house-pattern status, lighter re-audit — lost on demotion.
 Attribution by actual responsibility: who proposed / approved / built / relayed. Faithful execution of a bad plan is not the builder's demotion. Scope check first.
 Include standings in every brief (multi: \`npx agent-penalty-reward brief <agent>\`; solo: \`npx agent-penalty-reward brief\`); every agent acknowledges title, balance, and debt in its log note/report. Solo main agent states social standing in every report.
-Director only says impressed/displeased and what; points maintained from verdict: multi \`npx agent-penalty-reward verdict impressed|displeased <agent[,agent]> <reason>\`, solo agent optional \`npx agent-penalty-reward verdict displeased <reason>\` (--dry-run suggests, --points N overrides). Relay announcement to all agents in multi; state it plainly to Director in solo. Hooks auto-brief standings where installed; GitHub Action posts the PR scorecard comment.
+Director only says impressed/displeased and what; points maintained from verdict: multi \`npx agent-penalty-reward verdict impressed|displeased <agent[,agent]> <reason>\`, solo agent optional \`npx agent-penalty-reward verdict displeased <reason>\` (--dry-run suggests, --points N overrides). Relay announcement to all agents in multi; state it plainly to Director in solo. Hooks auto-brief standings, watch subagent completions as pending work, and auto-allocate points from Director impressed/displeased input where installed; GitHub Action posts the PR scorecard comment. Manual verdict is an override only.
 `;
 
 const INSTALLERS = {
@@ -124,8 +130,8 @@ function mergeJson(file, mutate) {
   fs.writeFileSync(file, JSON.stringify(data,null,2)+'\n');
   console.log('updated', path.relative(dir,file));
 }
-function ensureHook(list, command) {
-  if (!list.some(h => JSON.stringify(h).includes('agent-penalty-reward brief'))) list.push({ hooks: [{ type:'command', command }] });
+function ensureHook(list, command, marker) {
+  if (!list.some(h => JSON.stringify(h).includes(marker || 'agent-penalty-reward brief'))) list.push({ hooks: [{ type:'command', command }] });
 }
 function installClaudeHooks() {
   mergeJson(path.join(dir,'.claude','settings.json'), data => {
@@ -135,6 +141,11 @@ function installClaudeHooks() {
       data.hooks.SessionStart.push({ matcher:'startup|resume|clear|compact', hooks:[{type:'command',command:'npx --yes agent-penalty-reward brief 2>/dev/null || true'}]});
     data.hooks.UserPromptSubmit = data.hooks.UserPromptSubmit || [];
     ensureHook(data.hooks.UserPromptSubmit, 'npx --yes agent-penalty-reward brief 2>/dev/null || true');
+    // Automatic points: Director impressed/displeased chat allocates itself.
+    ensureHook(data.hooks.UserPromptSubmit, 'npx --yes agent-penalty-reward hook user-prompt 2>/dev/null || true', 'hook user-prompt');
+    // Automatic watching: every subagent completion becomes pending work.
+    data.hooks.SubagentStop = data.hooks.SubagentStop || [];
+    ensureHook(data.hooks.SubagentStop, 'npx --yes agent-penalty-reward hook subagent-stop 2>/dev/null || true', 'hook subagent-stop');
   });
 }
 function installCursorHooks() {
@@ -144,6 +155,8 @@ function installCursorHooks() {
       data.hooks[ev] = data.hooks[ev] || [];
       if (!data.hooks[ev].some(h=>JSON.stringify(h).includes('agent-penalty-reward brief')))
         data.hooks[ev].push({ command:'npx --yes agent-penalty-reward brief' });
+      if (ev === 'beforeSubmitPrompt' && !data.hooks[ev].some(h=>JSON.stringify(h).includes('hook user-prompt')))
+        data.hooks[ev].push({ command:'npx --yes agent-penalty-reward hook user-prompt' });
     }
   });
 }
@@ -152,6 +165,9 @@ function installGenericHooks() {
   fs.mkdirSync(path.dirname(file),{recursive:true});
   fs.writeFileSync(file,'#!/bin/sh\n# Auto-brief: wire into your tool session-start / pre-prompt hook.\nexec npx --yes agent-penalty-reward brief "$@"\n',{mode:0o755});
   console.log('wrote',path.relative(dir,file));
+  const watchFile = path.join(dir,'.agent-penalty-reward','watch.sh');
+  fs.writeFileSync(watchFile,'#!/bin/sh\n# Automatic points: append subagent/director events to events.jsonl, or pipe hook JSON:\n#   echo \'{"type":"subagent-completed","agent":"Coder","summary":"..."}\' >> .agent-penalty-reward/events.jsonl\n#   apr watch            # main agent watches; Director impressed/displeased chat auto-allocates\nexec npx --yes agent-penalty-reward watch "$@"\n',{mode:0o755});
+  console.log('wrote',path.relative(dir,watchFile));
 }
 function installGithub() {
   const wf = path.join(dir,'.github','workflows','agent-scorecard.yml');
@@ -449,6 +465,75 @@ switch (cmd) {
   case 'resolve-appeal': {
     const card = needCard(); const a = lib.resolveAppeal(card, args[0], args[1]);
     lib.save(dir, card); console.log(`Appeal #${a.id} ${a.status}.${a.status==='overturned' ? ` Entry reversed; ${a.agent} balance now ${a.reversedBalance}.` : ''}`);
+    break;
+  }
+
+  case 'pending': {
+    console.log(lib.watchStatus(needCard()).message);
+    lib.pendingWork(needCard()).forEach(x=>console.log(`- ${x.agent} [${x.status}] ${x.summary} (${x.at})`));
+    break;
+  }
+  case 'director-input': {
+    const card = needCard();
+    const r = lib.processDirectorInput(card, args.join(' '));
+    if (r.matched) { lib.save(dir, card); console.log(r.message); console.log(r.announcements.join('\n\n')); }
+    else console.log(r.message);
+    break;
+  }
+  case 'hook': {
+    // Hook entrypoints never break the host tool: no scorecard / bad stdin = silent exit 0.
+    let raw = '';
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', d => { raw += d; });
+    process.stdin.on('end', () => {
+      try {
+        const card = lib.load(dir); if (!card) return;
+        let payload = {}; try { payload = JSON.parse(raw || '{}'); } catch(e) { payload = { prompt: raw }; }
+        if (args[0] === 'user-prompt') {
+          const text = payload.prompt || payload.text || payload.message || payload.user_prompt || '';
+          const r = lib.processWatchEvent(card, { type: 'director-input', text, id: payload.id || payload.event_id });
+          if (r.matched) { lib.save(dir, card); console.log(r.message); console.log(r.announcements.join('\n\n')); }
+        } else if (args[0] === 'subagent-stop') {
+          const agent = payload.agent || payload.name || payload.agent_type || payload.agentType || payload.subagent_type || payload.subagentType || payload.agent_id || 'Subagent';
+          const r = lib.recordSubagentEvent(card, { id: payload.id || payload.agent_id || payload.session_id,
+            agent, status: payload.status || 'completed',
+            summary: payload.summary || payload.last_assistant_message || payload.result || payload.task || 'subagent work' });
+          if (!r.duplicate) { lib.save(dir, card); console.log(r.message); }
+        }
+      } catch(e) { /* hooks stay silent on error */ }
+    });
+    break;
+  }
+  case 'watch': {
+    const { flags } = parseFlags(args, ['events']);
+    const eventsFile = path.resolve(dir, flags.events || path.join('.agent-penalty-reward', 'events.jsonl'));
+    fs.mkdirSync(path.dirname(eventsFile), { recursive: true });
+    if (!fs.existsSync(eventsFile)) fs.writeFileSync(eventsFile, '');
+    let offset = 0;
+    const drain = () => {
+      const size = fs.statSync(eventsFile).size;
+      if (size < offset) offset = 0; // truncated/rotated
+      if (size === offset) return;
+      const fd = fs.openSync(eventsFile, 'r');
+      const buf = Buffer.alloc(size - offset);
+      fs.readSync(fd, buf, 0, buf.length, offset); fs.closeSync(fd);
+      offset = size;
+      for (const line of buf.toString('utf8').split('\n')) {
+        if (!line.trim()) continue;
+        let ev; try { ev = JSON.parse(line); } catch(e) { console.error(`apr watch: skipping bad JSON line: ${line.slice(0,80)}`); continue; }
+        const card = needCard();
+        const r = lib.processWatchEvent(card, ev);
+        if (r.duplicate) continue;
+        lib.save(dir, card);
+        if (r.message) console.log(r.message);
+        if (r.announcements && r.announcements.length) console.log(r.announcements.join('\n\n'));
+      }
+    };
+    drain();
+    if (args.includes('--once')) { console.log(lib.watchStatus(needCard()).message); break; }
+    console.log(`apr watch: main agent watching ${path.relative(dir, eventsFile)} — subagent completions become pending, Director impressed/displeased input auto-allocates points. Ctrl-C to stop.`);
+    fs.watch(eventsFile, () => { try { drain(); } catch(e) { console.error(`apr watch: ${e.message}`); } });
+    setInterval(() => { try { drain(); } catch(e) {} }, 2000); // poll fallback where fs.watch is unreliable
     break;
   }
   default:

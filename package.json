@@ -1,7 +1,7 @@
 {
   "name": "agent-penalty-reward",
-  "version": "0.5.0",
-  "description": "20 ready-made company templates for AI agents: points are money, reward=promotion, penalty=demotion. Solo + multi modes, auto-verdicts from tests/PRs, seasons, badges, leaderboard, Slack/Discord/Telegram announcements.",
+  "version": "0.6.0",
+  "description": "Automatic points for AI agents: main agent watches subagents, Director impressed/displeased chat auto-allocates. 20 company templates, points are money, reward=promotion, penalty=demotion.",
   "author": {
     "name": "Akshat Dubey",
     "url": "https://github.com/FL1CKfps"
@@ -55,7 +55,11 @@
     "auto-verdict",
     "slack",
     "discord",
-    "telegram"
+    "telegram",
+    "automatic-points",
+    "watcher",
+    "subagent-tracking",
+    "director-verdict"
   ],
   "main": "src/index.js",
   "exports": {
