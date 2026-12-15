@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0
+
+- ⭐ **Templates (star feature): 20 ready-made companies** — startup, solo founder, hackathon, product squad, engineering pod, design studio, agency, open source, research lab, content, sales, support, student project, indie hacker, devops/oncall, data/ML, marketing, enterprise, remote-async, bug bounty. Each ships roster, Director title, house rules, season length, scoring, badges. `apr templates`, `apr template show|apply <id>`, `apr init --template <id>`. Library `TEMPLATES`, `listTemplates`, `getTemplate`, `applyTemplate`. Guide: docs/TEMPLATES.md.
+- **Auto-verdicts** from tests/CI, review, PR merged/closed, coverage: `apr auto-verdict --agent Name --tests pass --review approved --pr merged`; signals cancel = no allocation. Library `autoVerdict`.
+- **Leaderboard + dashboard**: shareable standalone HTML with standings, streaks, badges, balance chart, history. `apr leaderboard`, `apr dashboard`. Library `leaderboardHtml`, `dashboardHtml`, `chartsData`.
+- **Streaks & seasons**: promotion/demotion streaks, season start/status/end with champion, archive, balance reset, history kept. Library `streaks`, `startSeason`, `seasonStatus`, `endSeason`.
+- **Badges** on top of rank ladder: first promotion, hat trick, comeback, top of company, clean sheet, season champion, in-debt, demotion warning. `apr badges`. Library `BADGES`, `badgesFor`.
+- **Announcements**: Slack/Discord/Telegram webhook payloads + send. `apr notify <platform> [--dry-run]`. Library `announcementPayload`, `sendAnnouncement`.
+- **Anti-gaming**: no self-reward, optional evidence-required mode, appeals with uphold/overturn reversal. `apr appeal|appeals|resolve-appeal`. Library `appeal`, `resolveAppeal`.
+- docs/FEATURES.md + docs/TEMPLATES.md.
+
 ## 0.4.0
 
 - Two modes. **Solo:** one main agent tracks its own point card, title, debt, and social standing with the Director (Trusted Right Hand → Main Agent on Probation → Termination Review); agent name optional in verdict/penalty/reward/brief. **Multi:** main agent is CEO tracking all agents with company announcements. `apr init --mode solo|multi|auto`, `apr mode [solo|multi|auto] [agent]`, auto = 0-1 agent solo, 2+ multi.

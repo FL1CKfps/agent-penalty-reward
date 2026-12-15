@@ -1,7 +1,7 @@
 {
   "name": "agent-penalty-reward",
-  "version": "0.4.0",
-  "description": "Director says impressed or not; points maintained for you. Solo mode: one main agent own point card and social standing. Multi mode: CEO tracks all agents, company announcements. Salary, promotion/demotion, shame without demotivation. Muse, Claude Code, Antigravity, Cursor, AGENTS.md.",
+  "version": "0.5.0",
+  "description": "20 ready-made company templates for AI agents: points are money, reward=promotion, penalty=demotion. Solo + multi modes, auto-verdicts from tests/PRs, seasons, badges, leaderboard, Slack/Discord/Telegram announcements.",
   "author": {
     "name": "Akshat Dubey",
     "url": "https://github.com/FL1CKfps"
@@ -47,7 +47,15 @@
     "main-agent",
     "point-card",
     "social-standing",
-    "modes"
+    "modes",
+    "templates",
+    "leaderboard",
+    "seasons",
+    "badges",
+    "auto-verdict",
+    "slack",
+    "discord",
+    "telegram"
   ],
   "main": "src/index.js",
   "exports": {

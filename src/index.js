@@ -4,11 +4,12 @@ const path = require('path');
 
 const JSON_FILE = '.agent-scorecard.json';
 const MD_FILE = 'AGENT-SCORECARD.md';
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
+const { TEMPLATES, listTemplates, getTemplate } = require('./templates');
 const MODES = ['solo', 'multi'];
 
 /**
- * agent-penalty-reward v0.4.0 — solo and multi-agent modes, friction removed.
+ * agent-penalty-reward v0.5.0 — templates first, plus auto-verdicts, seasons, badges, leaderboard.
  * Points are money. Reward = promotion + raise. Penalty = demotion + pay cut.
  * Every promotion/demotion is announced in front of the whole company.
  * The Director sits above the CEO, is never promoted or demoted, and is the
@@ -92,7 +93,7 @@ function isCeoName(name) { return /^(ceo|conductor|main agent)$/i.test(String(na
 
 function emptyScorecard(project, director, options) {
   const opts = typeof options === 'string' ? { mode: options } : (options || {});
-  const card = { project: project || 'project', created: new Date().toISOString().slice(0, 10), version: VERSION, mode: 'multi', mainAgent: null, director: { name: director && String(director).trim() ? String(director).trim() : 'Director' }, agents: {}, history: [] };
+  const card = { project: project || 'project', created: new Date().toISOString().slice(0, 10), version: VERSION, mode: 'multi', mainAgent: null, director: { name: director && String(director).trim() ? String(director).trim() : 'Director' }, agents: {}, history: [], appeals: [], seasons: [], season: null, template: null, settings: { requireEvidence: false, allowSelfReward: false } };
   const agents = opts.agents || (opts.agent || opts.mainAgent || opts.ceo ? [opts.agent || opts.mainAgent || opts.ceo] : []);
   for (const name of agents) {
     const n = String(name).trim(); if (!n) continue;
@@ -102,6 +103,7 @@ function emptyScorecard(project, director, options) {
   if (mode === 'auto') mode = detectMode(agents);
   if (mode === 'solo') setMode(card, 'solo', opts.agent || opts.mainAgent || opts.ceo || agents[0] || 'Main Agent');
   else { card.mode = 'multi'; card.mainAgent = Object.keys(card.agents).length ? mainAgentName(card) : null; }
+  if (opts.template) applyTemplate(card, opts.template);
   return card;
 }
 function directorName(card) {
@@ -157,6 +159,11 @@ function load(dir) {
     throw new Error(`Invalid scorecard ${file}: expected an object with an "agents" object.`);
   }
   if (!Array.isArray(card.history)) card.history = [];
+  if (!Array.isArray(card.appeals)) card.appeals = [];
+  if (!Array.isArray(card.seasons)) card.seasons = [];
+  if (!('season' in card)) card.season = null;
+  if (!('template' in card)) card.template = null;
+  card.settings = Object.assign({ requireEvidence: false, allowSelfReward: false }, card.settings || {});
   if (!card.director || !card.director.name) card.director = { name: 'Director' }; // pre-Director scorecards migrate
   if (!MODES.includes(card.mode)) card.mode = 'multi'; // existing scorecards migrate to multi by default
   card.version = VERSION;
@@ -216,12 +223,15 @@ function pointsOf(entries) { return entries.reduce((s, e) => s + (Number.isInteg
 function net(agent) { return pointsOf(agent.rewards) - pointsOf(agent.penalties); }
 function balance(agent) { return net(agent); }
 
-function record(card, type, agent, reason, date, points) {
+function record(card, type, agent, reason, date, points, options) {
+  const opts = options || {};
   [agent, reason, points] = checkEntry(agent, reason, points);
   if (isDirectorName(card, agent)) throw new Error(`${directorName(card)} is the Director and cannot be ${type === 'penalty' ? 'demoted' : 'promoted'}. The Director promotes and demotes; the Director is never promoted or demoted.`);
+  if (type === 'reward' && opts.actor && String(opts.actor).trim().toLowerCase() === agent.toLowerCase() && !(card.settings && card.settings.allowSelfReward)) throw new Error('Anti-gaming: no self-reward. Rewards come from the Director verdict, allocated by someone else.');
+  if (card.settings && card.settings.requireEvidence && !opts.evidence) throw new Error('Anti-gaming: evidence is required for every promotion/demotion on this scorecard (settings.requireEvidence).');
   const a = ensureAgent(card, agent);
   const before = net(a);
-  const entry = { reason, date: date || new Date().toISOString().slice(0, 10), points };
+  const entry = { reason, date: date || new Date().toISOString().slice(0, 10), points, ...(opts.evidence ? { evidence: String(opts.evidence) } : {}), ...(opts.actor ? { actor: String(opts.actor) } : {}), ...(opts.source ? { source: String(opts.source) } : {}) };
   (type === 'penalty' ? a.penalties : a.rewards).push(entry);
   const after = net(a);
   const event = {
@@ -234,8 +244,8 @@ function record(card, type, agent, reason, date, points) {
   card.lastAnnouncement = announcement(card, event);
   return card;
 }
-function addPenalty(card, agent, reason, date, points) { return record(card, 'penalty', agent, reason, date, points); }
-function addReward(card, agent, reason, date, points) { return record(card, 'reward', agent, reason, date, points); }
+function addPenalty(card, agent, reason, date, points, options) { return record(card, 'penalty', agent, reason, date, points, options); }
+function addReward(card, agent, reason, date, points, options) { return record(card, 'reward', agent, reason, date, points, options); }
 
 function standings(card) {
   const entries = Object.entries(card.agents);
@@ -538,6 +548,188 @@ function history(card) {
   });
 }
 
+/* ---------------- v0.5.0: templates, auto-verdicts, seasons, badges,
+   leaderboard/dashboard, notifications, anti-gaming appeals ---------------- */
+
+function applyTemplate(card, templateId) {
+  const t = getTemplate(templateId);
+  card.template = { id: t.id, name: t.name, category: t.category, houseRules: t.houseRules || [], badges: t.badges || [] };
+  if (t.directorTitle && directorName(card) === 'Director') card.director = { name: t.directorTitle };
+  for (const a of t.agents || []) {
+    if (!card.agents[a.name]) card.agents[a.name] = { penalties: [], rewards: [], role: a.role || 'agent', focus: a.focus || '' };
+    else { card.agents[a.name].role = a.role || card.agents[a.name].role; if (a.focus) card.agents[a.name].focus = a.focus; }
+  }
+  if (t.mode === 'solo') setMode(card, 'solo', (t.agents[0] || {}).name);
+  else { card.mode = 'multi'; card.mainAgent = mainAgentName(card); }
+  if (t.seasonDays) startSeason(card, { name: `${t.name} Season 1`, lengthDays: t.seasonDays });
+  return card;
+}
+
+function autoVerdict(card, signals, options) {
+  const sig = signals || {}; const opts = options || {};
+  const agent = sig.agent || (modeOf(card) === 'solo' ? mainAgentName(card) : null);
+  if (!agent) throw new Error('autoVerdict needs signals.agent (optional only in solo mode).');
+  let score = 0; const evidence = [];
+  const add = (n, label) => { score += n; evidence.push(`${label} (${n > 0 ? '+' : ''}${n})`); };
+  const tests = String(sig.tests || sig.ci || '').toLowerCase();
+  if (['pass','passed','success','green'].includes(tests)) add(1, 'tests/CI passed');
+  if (['fail','failed','failure','red'].includes(tests)) add(-1, 'tests/CI failed');
+  const review = String(sig.review || '').toLowerCase();
+  if (review === 'approved') add(1, 'review approved');
+  if (['changes','changes-requested','changes_requested'].includes(review)) add(-1, 'review requested changes');
+  const pr = String(sig.pr || '').toLowerCase();
+  if (pr === 'merged') add(1, 'PR merged');
+  if (['closed','closed-unmerged','rejected'].includes(pr)) add(-1, 'PR closed unmerged');
+  if (typeof sig.coverageDelta === 'number' && sig.coverageDelta !== 0) add(sig.coverageDelta > 0 ? 1 : -1, `coverage ${sig.coverageDelta > 0 ? 'up' : 'down'} ${Math.abs(sig.coverageDelta)}`);
+  if (sig.exceptional) add(1, 'exceptional signal');
+  const points = Math.min(3, Math.abs(score));
+  const result = { agent, score, points, type: score > 0 ? 'reward' : score < 0 ? 'penalty' : 'none', evidence,
+    reason: `Auto-verdict: ${evidence.join(', ') || 'no signals'}`,
+    explanation: score === 0 ? `No allocation for ${agent}: signals cancel out (${evidence.join(', ') || 'none'}). Average earns nothing.` :
+      `${score > 0 ? 'PROMOTION' : 'DEMOTION'} for ${agent}: ${points} credit${points===1?'':'s'} from ${evidence.join(', ')}.` };
+  if (opts.dryRun || score === 0) return { ...result, dryRun: !!opts.dryRun, announcements: [result.explanation] };
+  record(card, result.type, agent, result.reason, opts.date, points, { evidence: evidence.join('; '), source: 'auto-verdict', actor: opts.actor || 'auto-verdict' });
+  return { ...result, announcements: [result.explanation + '\n' + card.lastAnnouncement] };
+}
+
+function streaks(card) {
+  const out = {};
+  for (const name of Object.keys(card.agents)) out[name] = { name, current: 0, kind: 'none', bestRewardStreak: 0, worstPenaltyStreak: 0 };
+  let run = {};
+  for (const h of card.history || []) {
+    if (!out[h.agent]) continue;
+    const r = run[h.agent] && run[h.agent].type === h.type ? run[h.agent].n + 1 : 1;
+    run[h.agent] = { type: h.type, n: r };
+    if (h.type === 'reward') out[h.agent].bestRewardStreak = Math.max(out[h.agent].bestRewardStreak, r);
+    else out[h.agent].worstPenaltyStreak = Math.max(out[h.agent].worstPenaltyStreak, r);
+  }
+  for (const [name, r] of Object.entries(run)) { out[name].current = r.n; out[name].kind = r.type === 'reward' ? 'promotion' : 'demotion'; }
+  return out;
+}
+
+const BADGES = [
+  { id: 'first-promotion', name: 'First Promotion', test: (s) => s.rewardPoints >= 1 },
+  { id: 'hat-trick', name: 'Hat Trick (3 promotions in a row)', test: (s, st) => st.bestRewardStreak >= 3 },
+  { id: 'comeback-king', name: 'Comeback (climbed out of debt)', test: (s) => s.penaltyPoints >= 1 && s.net >= 0 },
+  { id: 'top-of-company', name: 'Top of the Company', test: (s, st, ctx) => ctx.top && s.name === ctx.top && s.net > 0 },
+  { id: 'clean-sheet', name: 'Clean Sheet (never demoted)', test: (s) => s.penaltyPoints === 0 && s.rewardPoints >= 1 },
+  { id: 'season-champion', name: 'Season Champion', test: (s, st, ctx) => (ctx.card.seasons || []).some(x => x.champion === s.name) },
+  { id: 'in-debt', name: 'In Debt — comeback work first', test: (s) => s.net < 0 },
+  { id: 'demotion-warning', name: 'Demotion Warning (next demotion drops a title)', test: (s) => rankFor(s.net - 1, s.role).title !== s.title },
+];
+function badgesFor(card, name) {
+  const s = standings(card).find(x => x.name === name);
+  if (!s) throw new Error(`Unknown agent: ${name}`);
+  const st = streaks(card)[name] || { bestRewardStreak: 0 };
+  const table = standings(card); const top = table.length ? table[table.length - 1].name : null;
+  return BADGES.filter(b => b.test(s, st, { card, top })).map(b => ({ id: b.id, name: b.name }));
+}
+
+function seasonStatus(card) {
+  if (!card.season) return { active: false, message: 'No season running. Start one: apr season start [name] [--days N]' };
+  const ends = new Date(card.season.ends); const daysLeft = Math.ceil((ends - Date.now()) / 86400000);
+  const table = standings(card);
+  return { active: true, ...card.season, daysLeft, leader: table.length ? table[table.length - 1].name : null,
+    bottom: table.length ? table[0].name : null, message: `${card.season.name}: ${daysLeft} day${daysLeft===1?'':'s'} left, ends ${card.season.ends}. Leader ${table.length ? table[table.length-1].name : '—'}, bottom ${table.length ? table[0].name : '—'} (comeback work first).` };
+}
+function startSeason(card, options) {
+  const opts = typeof options === 'string' ? { name: options } : (options || {});
+  const lengthDays = opts.lengthDays || opts.days || 7;
+  if (!Number.isInteger(lengthDays) || lengthDays < 1) throw new Error('Season length must be a positive whole number of days.');
+  const number = (card.seasons || []).length + 1;
+  const started = opts.started || new Date().toISOString().slice(0, 10);
+  const ends = new Date(new Date(started).getTime() + lengthDays * 86400000).toISOString().slice(0, 10);
+  card.season = { number, name: opts.name || `Season ${number}`, started, ends, lengthDays };
+  return card.season;
+}
+function endSeason(card) {
+  if (!card.season) throw new Error('No season running to end.');
+  const table = standings(card);
+  const champion = table.length && table[table.length - 1].net > 0 ? table[table.length - 1].name : null;
+  const archive = { ...card.season, ended: new Date().toISOString().slice(0, 10), champion,
+    standings: table.map(s => ({ name: s.name, title: s.title, balance: s.net })) };
+  card.seasons = card.seasons || []; card.seasons.push(archive); card.season = null;
+  for (const a of Object.values(card.agents)) { a.penalties = []; a.rewards = []; } // fresh season, history preserved
+  archive.message = champion ? `${archive.name} over. CHAMPION: ${champion}. Balances reset for the next season; history and champion badge kept.` :
+    `${archive.name} over. No champion — nobody finished above zero. Balances reset; history kept.`;
+  return archive;
+}
+
+function chartsData(card) {
+  const series = {};
+  for (const name of Object.keys(card.agents)) series[name] = [{ date: card.created, balance: 0 }];
+  for (const h of card.history || []) if (series[h.agent]) series[h.agent].push({ date: h.date, balance: h.balanceAfter });
+  return { series, standings: standings(card).map(s => ({ name: s.name, balance: s.net, title: s.title })) };
+}
+function escHtml(x) { return String(x).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function leaderboardHtml(card) {
+  const table = [...standings(card)].reverse(); // best first for sharing
+  const st = streaks(card);
+  const rows = table.map((s, i) => `<tr><td>${i+1}</td><td>${escHtml(s.name)}</td><td>${escHtml(s.title)}</td><td>${fmt(s.net)}</td><td>${st[s.name] && st[s.name].current ? `${st[s.name].current} ${st[s.name].kind} streak` : '—'}</td><td>${badgesFor(card, s.name).map(b=>escHtml(b.name)).join(', ') || '—'}</td></tr>`).join('');
+  const hist = [...(card.history||[])].reverse().slice(0, 30).map(h=>`<li>${escHtml(h.date)} — ${h.type==='penalty'?'DEMOTION':'PROMOTION'} ${escHtml(h.agent)}: ${escHtml(h.reason)} (balance ${fmt(h.balanceAfter)})</li>`).join('');
+  const data = chartsData(card);
+  const max = Math.max(1, ...data.standings.map(s=>Math.abs(s.balance)));
+  const bars = data.standings.map(s=>`<div class="bar-row"><span>${escHtml(s.name)}</span><div class="bar ${s.balance<0?'neg':''}" style="width:${Math.round(Math.abs(s.balance)/max*100)}%"></div><b>${fmt(s.balance)}</b></div>`).join('');
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escHtml(card.project)} — Agent Leaderboard</title><style>
+body{font-family:system-ui,sans-serif;background:#0f0d0d;color:#f5efe6;margin:0;padding:24px}h1{margin:0 0 4px}
+.sub{opacity:.75}table{width:100%;border-collapse:collapse;margin:20px 0}th,td{padding:10px;border-bottom:1px solid #333;text-align:left}
+.bar-row{display:flex;gap:10px;align-items:center;margin:6px 0}.bar-row span{width:140px}.bar{height:14px;background:#ff3c00;min-width:2px}.bar.neg{background:#888}
+.card{background:#1a1717;border-radius:16px;padding:20px;margin:16px 0}</style></head><body>
+<h1>🏆 ${escHtml(card.project)} — Agent Leaderboard</h1>
+<p class="sub">${card.template ? `Template: ${escHtml(card.template.name)} · ` : ''}Director: ${escHtml(directorName(card))} · Mode: ${modeOf(card)}${card.season ? ` · ${escHtml(seasonStatus(card).message)}` : ''}</p>
+<div class="card"><h2>Standings</h2><table><tr><th>#</th><th>Agent</th><th>Title</th><th>Balance</th><th>Streak</th><th>Badges</th></tr>${rows}</table></div>
+<div class="card"><h2>Balance chart</h2>${bars}</div>
+<div class="card"><h2>Recent promotions &amp; demotions</h2><ul>${hist || '<li>None yet.</li>'}</ul></div>
+<p class="sub">Points are money. Reward = promotion + raise. Penalty = demotion + pay cut. Shame is fuel, never demotivation.</p>
+</body></html>`;
+}
+function dashboardHtml(card) { return leaderboardHtml(card); }
+
+function announcementPayload(card, platform, event) {
+  const p = String(platform || '').toLowerCase();
+  const ev = event || (card.history || [])[card.history.length - 1];
+  const text = ev ? announcement(card, ev) : brief(card);
+  if (p === 'slack') return { text };
+  if (p === 'discord') return { content: text.slice(0, 2000) };
+  if (p === 'telegram') return { text, parse_mode: 'HTML' };
+  throw new Error('Platform must be slack, discord, or telegram.');
+}
+async function sendAnnouncement(card, platform, webhookUrl, fetchImpl) {
+  if (!webhookUrl) throw new Error(`No webhook URL for ${platform}. Set APR_${String(platform).toUpperCase()}_WEBHOOK or pass --webhook.`);
+  const payload = announcementPayload(card, platform, (card.history || [])[card.history.length - 1]);
+  const doFetch = fetchImpl || fetch;
+  const res = await doFetch(webhookUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+  if (res && res.ok === false) throw new Error(`${platform} webhook failed: ${res.status}`);
+  return { platform, sent: true, payload };
+}
+
+function appeal(card, historyIndex, by, reason) {
+  const ev = (card.history || [])[historyIndex];
+  if (!ev) throw new Error(`No history entry at index ${historyIndex}. Run apr history.`);
+  if (!by || !reason) throw new Error('Appeal needs who is appealing and why.');
+  card.appeals = card.appeals || [];
+  const a = { id: card.appeals.length + 1, historyIndex, agent: ev.agent, type: ev.type, by: String(by), reason: String(reason), status: 'open', date: new Date().toISOString().slice(0,10) };
+  card.appeals.push(a); return a;
+}
+function resolveAppeal(card, id, outcome) {
+  const a = (card.appeals || []).find(x => x.id === Number(id));
+  if (!a) throw new Error(`No appeal #${id}.`);
+  if (a.status !== 'open') throw new Error(`Appeal #${id} already ${a.status}.`);
+  const o = String(outcome || '').toLowerCase();
+  if (!['upheld','overturned'].includes(o)) throw new Error('Outcome must be upheld or overturned.');
+  a.status = o;
+  if (o === 'overturned') {
+    const ev = card.history[a.historyIndex];
+    const agent = card.agents[ev.agent];
+    const list = ev.type === 'penalty' ? agent.penalties : agent.rewards;
+    const i = list.findIndex(e => e.reason === ev.reason && e.date === ev.date && (e.points||1) === (ev.points||1));
+    if (i >= 0) list.splice(i, 1);
+    a.reversedBalance = net(agent);
+  }
+  return a;
+}
+
 module.exports = {
   JSON_FILE, MD_FILE, VERSION, MODES, RULES, SOLO_RULES, RANKS, CEO_TITLES, SOLO_TITLES,
   emptyScorecard, load, save, ensureAgent, setCeo, setDirector, directorName,
@@ -545,4 +737,8 @@ module.exports = {
   addPenalty, addReward, net, balance, rankFor,
   standings, standingsText, bottomLine, comeback, comebackText, announcement, suggestAllocation, applyVerdict, prCommentBody,
   toMarkdown, brief, history,
+  TEMPLATES, listTemplates, getTemplate, applyTemplate, autoVerdict,
+  streaks, BADGES, badgesFor, seasonStatus, startSeason, endSeason,
+  chartsData, leaderboardHtml, dashboardHtml, announcementPayload, sendAnnouncement,
+  appeal, resolveAppeal,
 };

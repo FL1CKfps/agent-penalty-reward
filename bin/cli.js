@@ -44,6 +44,22 @@ Usage:
   apr install <tool>                     all | muse | claude-code | antigravity | gemini | cursor | generic | github
   apr demo [--mode solo|multi|auto]      print demo story (auto = both modes; no files touched)
   apr pr-comment [--print]               post/update PR scorecard comment (CI; --print = body only)
+  apr templates [category]               ⭐ 20 ready-made company templates (star feature)
+  apr template show <id>                 template details: roster, rules, season, badges
+  apr template apply <id>                apply template to this scorecard
+  apr init --template <id> [project]     start from a template in one command
+  apr auto-verdict --agent Name --tests pass|fail --review approved|changes --pr merged|open|closed [--dry-run]
+                                         verdicts from tests/CI, review, PR signals
+  apr leaderboard [--out file]           shareable HTML leaderboard (default agent-leaderboard.html)
+  apr dashboard [--out file]             HTML dashboard with balance charts + history
+  apr season status|start [name] [--days N]|end   streaks/seasons, champion, reset
+  apr streaks                            promotion/demotion streaks per agent
+  apr badges [agent]                     badges earned
+  apr notify slack|discord|telegram [--dry-run] [--webhook URL]
+                                         announcement webhook (env APR_SLACK_WEBHOOK etc.)
+  apr appeal <historyIndex> <by> <reason...>   anti-gaming appeal
+  apr appeals                            list appeals
+  apr resolve-appeal <id> upheld|overturned
   apr --help | --version
 
 Examples:
@@ -197,20 +213,21 @@ switch (cmd) {
     break;
   }
   case 'init': {
-    const { flags, clean } = parseFlags(args, ['mode','agent','director']);
+    const { flags, clean } = parseFlags(args, ['mode','agent','director','template']);
     const all = !!flags.all;
     const requestedMode = flags.mode ? lib.normalizeMode(flags.mode) : null;
     let card = lib.load(dir);
-    if (card && !all && !requestedMode && !flags.agent && !flags.director) { console.error('Scorecard already exists here. Use apr init --all to add tools, or apr mode solo|multi|auto to switch mode.'); process.exit(1); }
+    if (card && !all && !requestedMode && !flags.agent && !flags.director && !flags.template) { console.error('Scorecard already exists here. Use apr init --all to add tools, or apr mode solo|multi|auto to switch mode.'); process.exit(1); }
     if (!card) {
       const [project, ...agents] = clean;
       let mode = requestedMode || 'multi';
       if (mode === 'auto') mode = lib.detectMode(flags.agent ? [flags.agent, ...agents] : agents);
       const roster = agents.length ? agents : (mode === 'solo' ? [flags.agent || 'Main Agent'] : DEFAULT_AGENTS);
-      card = lib.emptyScorecard(project, flags.director, { mode, agents: roster, agent: flags.agent || roster[0] });
+      card = lib.emptyScorecard(project, flags.director, { mode: flags.template ? undefined : mode, agents: flags.template ? [] : roster, agent: flags.agent || roster[0], template: flags.template });
       lib.save(dir, card);
     } else {
       if (flags.director) lib.setDirector(card, flags.director);
+      if (flags.template) lib.applyTemplate(card, flags.template);
       if (requestedMode) lib.setMode(card, requestedMode, flags.agent || clean[1] || clean[0]);
       else if (flags.agent) lib.setMode(card, lib.modeOf(card), flags.agent);
       lib.save(dir, card);
@@ -357,6 +374,81 @@ switch (cmd) {
       if (flags.mode) lib.setMode(card, flags.mode, flags.agent);
       lib.save(dir, card);
     }
+    break;
+  }
+
+  case 'templates': {
+    const list = lib.listTemplates(args[0]);
+    console.log(`⭐ ${list.length} templates — start a whole company in one command: apr init --template <id> [project]\n`);
+    for (const t of list) console.log(`${t.id.padEnd(28)} ${t.name} (${t.category}, ${t.mode}) — ${t.tagline}`);
+    break;
+  }
+  case 'template': {
+    if (args[0] === 'show' && args[1]) { const t = lib.getTemplate(args[1]);
+      console.log(`${t.name} (${t.id}) — ${t.tagline}\n${t.description}\nMode: ${t.mode} · Season: ${t.seasonDays} days · Director: ${t.directorTitle}`);
+      console.log('Roster:'); t.agents.forEach(a=>console.log(`  - ${a.name} (${a.role}) ${a.focus||''}`));
+      console.log('House rules:'); (t.houseRules||[]).forEach(r=>console.log('  - '+r));
+      console.log('Badges: '+(t.badges||[]).join(', ')); break; }
+    if (args[0] === 'apply' && args[1]) { const card = needCard(); lib.applyTemplate(card, args[1]); lib.save(dir, card);
+      console.log(`Template applied: ${card.template.name}.`); console.log(lib.brief(card)); break; }
+    console.error('Usage: apr template show <id> | apr template apply <id>'); process.exit(1);
+  }
+  case 'auto-verdict': {
+    const { flags } = parseFlags(args, ['agent','tests','review','pr','coverage']);
+    const card = needCard();
+    const r = lib.autoVerdict(card, { agent: flags.agent, tests: flags.tests, review: flags.review, pr: flags.pr,
+      coverageDelta: flags.coverage === undefined ? undefined : Number(flags.coverage) }, { dryRun: !!flags.dryRun });
+    if (!flags.dryRun && r.type !== 'none') lib.save(dir, card);
+    console.log(r.announcements.join('\n\n')); break;
+  }
+  case 'leaderboard':
+  case 'dashboard': {
+    const { flags } = parseFlags(args, ['out']);
+    const card = needCard();
+    const out = flags.out || (cmd === 'dashboard' ? 'agent-dashboard.html' : 'agent-leaderboard.html');
+    fs.writeFileSync(path.join(dir, out), cmd === 'dashboard' ? lib.dashboardHtml(card) : lib.leaderboardHtml(card));
+    console.log(`Wrote ${out} — open or share it anywhere.`); break;
+  }
+  case 'season': {
+    const card = needCard(); const { flags, clean } = parseFlags(args.slice(1), ['days']);
+    if (!args[0] || args[0] === 'status') console.log(lib.seasonStatus(card).message);
+    else if (args[0] === 'start') { lib.startSeason(card, { name: clean.join(' ') || undefined, lengthDays: flags.days ? Number(flags.days) : undefined }); lib.save(dir, card); console.log(lib.seasonStatus(card).message); }
+    else if (args[0] === 'end') { const a = lib.endSeason(card); lib.save(dir, card); console.log(a.message); }
+    else { console.error('Usage: apr season status|start [name] [--days N]|end'); process.exit(1); }
+    break;
+  }
+  case 'streaks': {
+    const st = lib.streaks(needCard());
+    Object.values(st).forEach(x=>console.log(`${x.name}: current ${x.current} ${x.kind} streak · best promotion streak ${x.bestRewardStreak} · worst demotion streak ${x.worstPenaltyStreak}`));
+    break;
+  }
+  case 'badges': {
+    const card = needCard();
+    const names = args[0] ? [args.join(' ')] : Object.keys(card.agents);
+    names.forEach(n=>console.log(`${n}: ${lib.badgesFor(card, n).map(b=>b.name).join(', ') || 'no badges yet'}`));
+    break;
+  }
+  case 'notify': {
+    const { flags, clean } = parseFlags(args, ['webhook']);
+    const platform = (clean[0] || '').toLowerCase(); const card = needCard();
+    if (flags.dryRun) { console.log(JSON.stringify(lib.announcementPayload(card, platform, card.history[card.history.length-1]), null, 2)); break; }
+    const url = flags.webhook || process.env[`APR_${platform.toUpperCase()}_WEBHOOK`];
+    lib.sendAnnouncement(card, platform, url).then(()=>console.log(`Announcement sent to ${platform}.`))
+      .catch(e=>{ console.error(`apr: ${e.message}`); process.exit(1); });
+    break;
+  }
+  case 'appeal': {
+    const card = needCard(); const a = lib.appeal(card, Number(args[0]), args[1], args.slice(2).join(' '));
+    lib.save(dir, card); console.log(`Appeal #${a.id} opened for ${a.agent} (${a.type}) by ${a.by}: ${a.reason}`); break;
+  }
+  case 'appeals': {
+    const card = needCard();
+    console.log((card.appeals||[]).length ? card.appeals.map(a=>`#${a.id} [${a.status}] ${a.agent} ${a.type} — appealed by ${a.by}: ${a.reason}`).join('\n') : 'No appeals.');
+    break;
+  }
+  case 'resolve-appeal': {
+    const card = needCard(); const a = lib.resolveAppeal(card, args[0], args[1]);
+    lib.save(dir, card); console.log(`Appeal #${a.id} ${a.status}.${a.status==='overturned' ? ` Entry reversed; ${a.agent} balance now ${a.reversedBalance}.` : ''}`);
     break;
   }
   default:

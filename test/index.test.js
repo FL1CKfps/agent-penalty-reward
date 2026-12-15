@@ -328,3 +328,80 @@ test('cli: solo init/verdict/brief/mode switch, auto, demo modes', () => {
   runCli(['install','generic'],dir4);
   assert.strictEqual(lib.modeOf(lib.load(dir4)),'solo');
 });
+
+test('v0.5 templates: 20 unique, apply sets roster/season/mode', () => {
+  assert.strictEqual(lib.TEMPLATES.length, 20);
+  assert.strictEqual(new Set(lib.TEMPLATES.map(t => t.id)).size, 20);
+  for (const t of lib.TEMPLATES) {
+    assert.ok(t.name && t.tagline && t.agents.length && t.houseRules.length >= 3, t.id);
+  }
+  const card = lib.emptyScorecard('hack', null, { template: 'hackathon-team' });
+  assert.strictEqual(card.template.id, 'hackathon-team');
+  assert.ok(Object.keys(card.agents).length >= 3);
+  assert.ok(card.season && card.season.lengthDays > 0);
+  const solo = lib.emptyScorecard('me', null, { template: 'solo-founder' });
+  assert.strictEqual(lib.modeOf(solo), 'solo');
+  assert.throws(() => lib.getTemplate('nope'), /Unknown template/);
+  assert.ok(lib.listTemplates().length === 20);
+});
+
+test('v0.5 auto-verdict signals, cancel, dry-run', () => {
+  const card = lib.emptyScorecard('x'); lib.ensureAgent(card, 'Coder');
+  const dry = lib.autoVerdict(card, { agent: 'Coder', tests: 'pass', review: 'approved', pr: 'merged' }, { dryRun: true });
+  assert.strictEqual(dry.points, 3); assert.strictEqual(lib.net(card.agents.Coder), 0);
+  const r = lib.autoVerdict(card, { agent: 'Coder', tests: 'fail', review: 'changes' });
+  assert.strictEqual(r.type, 'penalty'); assert.strictEqual(lib.net(card.agents.Coder), -2);
+  const none = lib.autoVerdict(card, { agent: 'Coder', tests: 'pass', review: 'changes' });
+  assert.strictEqual(none.type, 'none'); assert.strictEqual(lib.net(card.agents.Coder), -2);
+});
+
+test('v0.5 streaks, badges, season champion + reset', () => {
+  const card = lib.emptyScorecard('x'); ['A','B'].forEach(a=>lib.ensureAgent(card,a));
+  lib.startSeason(card, { name: 'S1', lengthDays: 7 });
+  assert.match(lib.seasonStatus(card).message, /S1/);
+  for (let i=0;i<3;i++) lib.addReward(card, 'A', 'impressed '+i);
+  lib.addPenalty(card, 'B', 'average');
+  assert.strictEqual(lib.streaks(card).A.bestRewardStreak, 3);
+  assert.ok(lib.badgesFor(card, 'A').some(b => b.id === 'hat-trick'));
+  assert.ok(lib.badgesFor(card, 'B').some(b => b.id === 'in-debt'));
+  const arch = lib.endSeason(card);
+  assert.strictEqual(arch.champion, 'A');
+  assert.strictEqual(lib.net(card.agents.A), 0);
+  assert.ok(card.history.length >= 4);
+  assert.ok(lib.badgesFor(card, 'A').some(b => b.id === 'season-champion'));
+});
+
+test('v0.5 leaderboard/dashboard html + charts', () => {
+  const card = lib.emptyScorecard('demo<x>'); lib.ensureAgent(card, 'Coder');
+  lib.addReward(card, 'Coder', 'great');
+  const html = lib.leaderboardHtml(card);
+  assert.match(html, /Agent Leaderboard/); assert.match(html, /Coder/);
+  assert.doesNotMatch(html, /demo<x>/);
+  assert.match(lib.dashboardHtml(card), /Balance chart/);
+  assert.strictEqual(lib.chartsData(card).series.Coder.at(-1).balance, 1);
+});
+
+test('v0.5 notify payloads + send with mock fetch', async () => {
+  const card = lib.emptyScorecard('x'); lib.ensureAgent(card, 'Coder');
+  lib.addReward(card, 'Coder', 'great');
+  assert.ok(lib.announcementPayload(card, 'slack').text.includes('PROMOTION'));
+  assert.ok(lib.announcementPayload(card, 'discord').content.length <= 2000);
+  assert.strictEqual(lib.announcementPayload(card, 'telegram').parse_mode, 'HTML');
+  let sent = null;
+  const r = await lib.sendAnnouncement(card, 'slack', 'https://example.invalid/hook', async (url, opts) => { sent = { url, opts }; return { ok: true }; });
+  assert.strictEqual(r.sent, true); assert.ok(sent.opts.body.includes('PROMOTION'));
+  await assert.rejects(() => lib.sendAnnouncement(card, 'slack', null), /No webhook/);
+});
+
+test('v0.5 anti-gaming: no self-reward, evidence, appeal overturn', () => {
+  const card = lib.emptyScorecard('x'); lib.ensureAgent(card, 'Coder');
+  assert.throws(() => lib.addReward(card, 'Coder', 'I am great', null, 1, { actor: 'Coder' }), /no self-reward/);
+  card.settings.requireEvidence = true;
+  assert.throws(() => lib.addPenalty(card, 'Coder', 'bad'), /evidence is required/);
+  lib.addPenalty(card, 'Coder', 'bad', null, 1, { evidence: 'CI log' });
+  assert.strictEqual(lib.net(card.agents.Coder), -1);
+  const a = lib.appeal(card, 0, 'Coder', 'flaky test, evidence attached');
+  const resolved = lib.resolveAppeal(card, a.id, 'overturned');
+  assert.strictEqual(resolved.status, 'overturned');
+  assert.strictEqual(lib.net(card.agents.Coder), 0);
+});

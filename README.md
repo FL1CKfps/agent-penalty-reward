@@ -21,6 +21,37 @@ comeback path. Full mode guide: [docs/MODES.md](docs/MODES.md).
 Works with **Muse, Claude Code, Antigravity / Gemini, Cursor**, and any
 tool that reads `AGENTS.md`. Zero dependencies, Node >= 18.
 
+## ⭐ Templates — start a whole company in one command
+
+20 ready-made agent companies, each with its own roster, Director title,
+house rules, season length, scoring, and badges. Pick one, start working:
+
+```bash
+apr templates                              # browse all 20
+apr template show hackathon-team           # roster, rules, season, badges
+apr init --template hackathon-team my-hack # scorecard + roster + season, done
+apr init --template solo-founder           # just you and one main agent
+apr init --template startup-founding-team
+```
+
+Startup · solo founder · hackathon · product squad · engineering pod ·
+design studio · agency · open source · research lab · content team · sales ·
+support · student project · indie hacker · devops/oncall · data/ML ·
+marketing · enterprise · remote-async · bug bounty.
+Full guide: [docs/TEMPLATES.md](docs/TEMPLATES.md).
+
+## New in 0.5.0
+
+```bash
+apr auto-verdict --agent Coder --tests pass --review approved --pr merged
+apr leaderboard          # shareable HTML leaderboard + charts
+apr season start "Sprint 1" --days 7 && apr season end   # champion + reset
+apr streaks && apr badges
+apr notify slack --dry-run   # also discord, telegram
+apr appeal 0 Coder "tests were flaky, evidence attached"
+```
+Details: [docs/FEATURES.md](docs/FEATURES.md).
+
 ## Install
 
 ```bash
