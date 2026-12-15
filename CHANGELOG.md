@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+- README now shows the current version prominently at the very top.
+
 ## 0.6.0
 
 - **Automatic points — main agent watches subagents, Director chat allocates.** Subagent completions are recorded as pending work automatically (Claude Code `SubagentStop` hook installed by `init --all`, Cursor prompt hook, generic `.agent-penalty-reward/events.jsonl` + `apr watch`). The Director's ordinary impressed/displeased input is parsed by the `UserPromptSubmit` hook (`apr hook user-prompt`) and points allocate themselves to mentioned agents, else all unsettled subagent work, else solo main agent / CEO. No points before the Director verdict; neutral chat and questions move nothing; duplicate events deduped; settled work marked with its verdict. Manual `apr verdict` is an override only.

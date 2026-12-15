@@ -1,6 +1,6 @@
 {
   "name": "agent-penalty-reward",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "Automatic points for AI agents: main agent watches subagents, Director impressed/displeased chat auto-allocates. 20 company templates, points are money, reward=promotion, penalty=demotion.",
   "author": {
     "name": "Akshat Dubey",

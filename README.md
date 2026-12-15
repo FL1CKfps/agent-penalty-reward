@@ -5,6 +5,8 @@
 [![license](https://img.shields.io/npm/l/agent-penalty-reward.svg)](./LICENSE)
 [![node](https://img.shields.io/node/v/agent-penalty-reward.svg)](https://nodejs.org)
 
+> **Current version: v0.6.1** — automatic points + 20 company templates. Install: `npm install agent-penalty-reward`
+
 **Points are money. Reward = promotion + raise. Penalty = demotion + pay cut.
 Solo: one main agent, own point card, social standing with the Director.
 Multi: main agent is CEO, every verdict announced in front of whole company.**
